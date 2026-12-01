@@ -3,7 +3,7 @@
   "version": "v1.1.0",
   "entity": {
     "type": "individual",
-    "role": "maintainer",
+    "role": "owner",
     "name": "JounQin",
     "email": "admin@1stg.me",
     "description": "Frontend/platform engineer and long-time maintainer of developer tooling in the ESLint, Prettier and module-resolution ecosystem. Maintains synckit and related packages used across the JavaScript toolchain.",
