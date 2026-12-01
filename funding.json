@@ -1,0 +1,80 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.0.json",
+  "version": "v1.1.0",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "JounQin",
+    "email": "admin@1stg.me",
+    "description": "Frontend/platform engineer and long-time maintainer of developer tooling in the ESLint, Prettier and module-resolution ecosystem. Maintains synckit and related packages used across the JavaScript toolchain.",
+    "webpageUrl": {
+      "url": "https://github.com/JounQin"
+    }
+  },
+  "projects": [
+    {
+      "guid": "synckit",
+      "name": "synckit",
+      "description": "synckit provides a synchronous API for asynchronous work using worker_threads. It is used by Prettier/ESLint tooling and TypeScript/Yarn PnP projects that need a synchronous interface over asynchronous work.",
+      "webpageUrl": {
+        "url": "https://github.com/un-ts/synckit"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/un-ts/synckit"
+      },
+      "licenses": [
+        "spdx:MIT"
+      ],
+      "tags": [
+        "developer-tools",
+        "javascript",
+        "typescript",
+        "concurrency",
+        "worker-threads",
+        "yarn-pnp"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "bank",
+        "type": "bank",
+        "description": "International bank transfer. Account details are provided privately on request."
+      },
+      {
+        "guid": "github-sponsors",
+        "type": "payment-provider",
+        "address": "https://github.com/sponsors/JounQin",
+        "description": "JounQin on GitHub Sponsors."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "core-maintenance",
+        "status": "active",
+        "name": "Core maintenance",
+        "description": "Yearly support for ongoing synckit maintenance: correctness and security, Node.js/TypeScript compatibility, worker_threads and Yarn PnP support, release infrastructure, documentation and issue/PR triage.",
+        "amount": 25000,
+        "currency": "USD",
+        "frequency": "yearly",
+        "channels": [
+          "bank",
+          "github-sponsors"
+        ]
+      },
+      {
+        "guid": "community-support",
+        "status": "active",
+        "name": "Community support",
+        "description": "Recurring support of any amount from individuals and companies.",
+        "amount": 0,
+        "currency": "USD",
+        "frequency": "monthly",
+        "channels": [
+          "github-sponsors"
+        ]
+      }
+    ]
+  }
+}
