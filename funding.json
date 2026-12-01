@@ -22,7 +22,9 @@
       "repositoryUrl": {
         "url": "https://github.com/un-ts/synckit"
       },
-      "licenses": ["spdx:MIT"],
+      "licenses": [
+        "spdx:MIT"
+      ],
       "tags": [
         "developer-tools",
         "javascript",
@@ -56,7 +58,10 @@
         "amount": 25000,
         "currency": "USD",
         "frequency": "yearly",
-        "channels": ["bank", "github-sponsors"]
+        "channels": [
+          "bank",
+          "github-sponsors"
+        ]
       },
       {
         "guid": "community-support",
@@ -66,7 +71,9 @@
         "amount": 0,
         "currency": "USD",
         "frequency": "monthly",
-        "channels": ["github-sponsors"]
+        "channels": [
+          "github-sponsors"
+        ]
       }
     ]
   }
