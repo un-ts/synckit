@@ -517,7 +517,6 @@ describe('helpers', () => {
           const synckit = await import('synckit')
           const { execArgv } = synckit.setupTsRunner(workerTsPath, {
             tsRunner: TsRunner.Node,
-            execArgv: [],
           })
 
           expect(execArgv).toEqual([STRIP_TYPES_FLAG])
