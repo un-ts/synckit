@@ -13,7 +13,8 @@ export declare const NOTIFY_INDEX: number
  */
 export declare const NODE_OPTIONS: string[]
 
-/** Reads a process environment variable only when the environment has it as its own property.
+/**
+ * Reads a process environment variable only when the environment has it as its own property.
  *
  * @internal
  */

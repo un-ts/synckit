@@ -326,6 +326,7 @@ const resolvePnpApiPath = (): string | undefined => {
 /**
  * Copies an options object's own enumerable properties onto a null-prototype object, so a
  * polluted `Object.prototype` cannot supply options the caller never passed (CWE-1321).
+ * Options are plain data; accessor and non-enumerable descriptors are not preserved.
  */
 const ownOptions = <T extends object>(options: T): T =>
   Object.assign(Object.create(null), options) as T
