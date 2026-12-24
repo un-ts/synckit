@@ -387,6 +387,12 @@ export const setupTsRunner = (
     const stripTypesIndex = execArgv.indexOf(STRIP_TYPES_FLAG)
     const transformTypesIndex = execArgv.indexOf(TRANSFORM_TYPES_FLAG)
     const noStripTypesIndex = execArgv.indexOf(NO_STRIP_TYPES_FLAG)
+    const nodeOptionsTypeFlagIndex = Math.max(
+      NODE_OPTIONS.lastIndexOf(STRIP_TYPES_FLAG),
+      NODE_OPTIONS.lastIndexOf(TRANSFORM_TYPES_FLAG),
+    )
+    const hasInheritedTypeFlag =
+      nodeOptionsTypeFlagIndex > NODE_OPTIONS.lastIndexOf(NO_STRIP_TYPES_FLAG)
 
     const execArgvNoStripTypes =
       noStripTypesIndex > stripTypesIndex ||
@@ -430,6 +436,7 @@ export const setupTsRunner = (
         if (
           stripTypesIndex === -1 &&
           transformTypesIndex === -1 &&
+          !hasInheritedTypeFlag &&
           (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAG))
         ) {
           execArgv = [

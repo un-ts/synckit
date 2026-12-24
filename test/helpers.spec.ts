@@ -499,6 +499,30 @@ describe('helpers', () => {
         },
       )
 
+      test.each([['22.17.1'], ['23.5.0']])(
+        'keeps strip mode from NODE_OPTIONS on Node %s',
+        async version => {
+          setNodeVersion(version)
+          const nodeOptions = process.env.NODE_OPTIONS
+          process.env.NODE_OPTIONS = STRIP_TYPES_FLAG
+          try {
+            jest.resetModules()
+            const synckit = await import('synckit')
+            const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+              tsRunner: TsRunner.Node,
+            })
+
+            expect(execArgv).toEqual([])
+          } finally {
+            if (nodeOptions == null) {
+              delete process.env.NODE_OPTIONS
+            } else {
+              process.env.NODE_OPTIONS = nodeOptions
+            }
+          }
+        },
+      )
+
       test('overrides an inherited disabled flag on a default version', async () => {
         setNodeVersion('22.18.0')
         const features = Object.getOwnPropertyDescriptor(
