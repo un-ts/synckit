@@ -109,23 +109,22 @@ const splitNodeOptions = value => {
   return args
 }
 
-// type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
-const hasOwnProperty = Object.prototype.hasOwnProperty
-/* eslint-disable n/no-unsupported-features/es-builtins -- feature-detected for Node 14 */
 /**
  * Checks an own property without reading the prototype chain.
  *
  * @param {object} object The object to inspect.
  * @param {string} property The property name.
  * @returns {boolean} Whether the object has the property as its own.
+ * @type {(object: object, property: string) => boolean}
  */
 const hasOwn =
+  // eslint-disable-next-line n/no-unsupported-features/es-builtins -- feature-detected for Node 14
   typeof Object.hasOwn === 'function'
-    ? Object.hasOwn
-    : /** @type {(object: object, property: string) => boolean} */ (
-        (object, property) => hasOwnProperty.call(object, property)
-      )
-/* eslint-enable n/no-unsupported-features/es-builtins */
+    ? // eslint-disable-next-line n/no-unsupported-features/es-builtins -- feature-detected for Node 14
+      Object.hasOwn
+    : (object, property) =>
+        // type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
+        Object.prototype.hasOwnProperty.call(object, property)
 
 /**
  * Reads an environment variable only when it is the environment's own property, so a polluted
