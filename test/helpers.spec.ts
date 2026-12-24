@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/unbound-method, jest/no-standalone-expect */
+/* eslint-disable @typescript-eslint/unbound-method */
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -13,7 +13,6 @@ import { createSharedBufferView, getFlag } from '../shared.cjs'
 
 import {
   _dirname,
-  testIf,
   workerCjsPath,
   workerCjsTsPath,
   workerJsPath,
@@ -23,15 +22,14 @@ import {
 } from './helpers.ts'
 
 import {
-  DEFAULT_TYPES_NODE_VERSION,
   IMPORT_FLAG,
   LOADER_FLAG,
+  NODE_VERSION,
   REQUIRE_ABBR_FLAG,
   REQUIRE_FLAG,
+  STRIP_TYPES_FLAG,
   TRANSFORM_TYPES_FLAG,
-  TRANSFORM_TYPES_NODE_VERSION,
   TsRunner,
-  compareNodeVersion,
   dataUrl,
   extractProperties,
   generateGlobals,
@@ -43,6 +41,9 @@ import {
   setupTsRunner,
   type StdioChunk,
 } from 'synckit'
+
+const setNodeVersion = (value: string) =>
+  Object.defineProperty(process.versions, 'node', { value })
 
 /** How the mode probe is started: the process's own flags, and/or the `NODE_OPTIONS` it inherits. */
 interface ProbeFlags {
@@ -441,21 +442,59 @@ describe('helpers', () => {
       expect(result.workerPath).toBe(workerMtsPath)
     })
 
-    // can not be mocked correctly for now
-    testIf(compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0)(
-      'should add `TRANSFORM_TYPES_FLAG` for Node TS runner',
-      () => {
-        const { execArgv } = setupTsRunner(workerTsPath, {
-          tsRunner: TsRunner.Node,
-        })
+    describe('type stripping flags by Node version', () => {
+      afterEach(() => {
+        setNodeVersion(NODE_VERSION)
+        jest.resetModules()
+      })
 
-        if (compareNodeVersion(DEFAULT_TYPES_NODE_VERSION) >= 0) {
-          expect(execArgv).not.toContain(TRANSFORM_TYPES_FLAG)
-        } else {
-          expect(execArgv).toContain(TRANSFORM_TYPES_FLAG)
-        }
-      },
-    )
+      // https://github.com/un-ts/synckit/issues/289
+      test.each<[string, boolean, string[]]>([
+        ['22.6.0', false, [STRIP_TYPES_FLAG]],
+        ['22.17.1', false, [TRANSFORM_TYPES_FLAG]],
+        ['22.18.0', true, []],
+        ['22.23.4', true, []],
+        ['23.5.0', false, [TRANSFORM_TYPES_FLAG]],
+        ['23.6.0', true, []],
+        ['24.0.0', true, []],
+      ])(
+        'Node %s strips types by default: %s',
+        async (version, stripsByDefault, expectedFlags) => {
+          setNodeVersion(version)
+          jest.resetModules()
+          const synckit = await import('synckit')
+
+          expect(synckit.STRIP_TYPES_BY_DEFAULT).toBe(stripsByDefault)
+
+          const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.Node,
+          })
+
+          expect(
+            execArgv.filter(
+              flag =>
+                flag === STRIP_TYPES_FLAG || flag === TRANSFORM_TYPES_FLAG,
+            ),
+          ).toEqual(expectedFlags)
+        },
+      )
+
+      test.each<[string]>([[STRIP_TYPES_FLAG], [TRANSFORM_TYPES_FLAG]])(
+        'keeps an explicit %s flag when Node needs one',
+        async flag => {
+          setNodeVersion('22.17.1')
+          jest.resetModules()
+          const synckit = await import('synckit')
+
+          const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.Node,
+            execArgv: [flag],
+          })
+
+          expect(execArgv).toEqual([flag])
+        },
+      )
+    })
 
     test('should handle OXC runner', () => {
       const { execArgv } = setupTsRunner(workerTsPath, {
