@@ -335,8 +335,7 @@ export const setupTsRunner = (
   workerPath: string,
   options: { execArgv?: string[]; tsRunner?: TsRunner } = {}, // eslint-disable-next-line sonarjs/cognitive-complexity
 ) => {
-  const safeOptions = ownOptions(options)
-  let { execArgv = DEFAULT_EXEC_ARGV, tsRunner } = safeOptions
+  let { execArgv = DEFAULT_EXEC_ARGV, tsRunner } = ownOptions(options)
 
   let ext = path.extname(workerPath)
 
@@ -797,14 +796,13 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   // Read own properties only: a polluted `Object.prototype` otherwise supplies options the
   // caller never passed. `execArgv` is the dangerous one, since it reaches the Worker
   // constructor and can preload arbitrary code (CWE-1321).
-  const safeOptions = ownOptions(options)
-  let { execArgv = DEFAULT_EXEC_ARGV } = safeOptions
-  const {
+  let {
+    execArgv = DEFAULT_EXEC_ARGV,
     timeout = DEFAULT_TIMEOUT,
     tsRunner = DEFAULT_TS_RUNNER,
     transferList = [],
     globalShims = DEFAULT_GLOBAL_SHIMS,
-  } = safeOptions
+  } = ownOptions(options)
 
   const { port1: mainPort, port2: workerPort } = new MessageChannel()
 
