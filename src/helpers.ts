@@ -17,6 +17,7 @@ import {
   NODE_OPTIONS,
   NOTIFY_INDEX,
   createSharedBufferView,
+  getEnv,
   getFlag,
   getFlagValues,
 } from '../shared.cjs'
@@ -322,13 +323,20 @@ const resolvePnpApiPath = (): string | undefined => {
   }
 }
 
+/**
+ * Copies an options object's own enumerable properties onto a null-prototype object, so a
+ * polluted `Object.prototype` cannot supply options the caller never passed (CWE-1321).
+ * Options are plain data; accessor and non-enumerable descriptors are not preserved.
+ */
+const ownOptions = <T extends object>(options: T): T =>
+  Object.assign(Object.create(null), options) as T
+
 export const setupTsRunner = (
   workerPath: string,
-  {
-    execArgv = DEFAULT_EXEC_ARGV,
-    tsRunner,
-  }: { execArgv?: string[]; tsRunner?: TsRunner } = {}, // eslint-disable-next-line sonarjs/cognitive-complexity
+  options: { execArgv?: string[]; tsRunner?: TsRunner } = {}, // eslint-disable-next-line sonarjs/cognitive-complexity
 ) => {
+  let { execArgv = DEFAULT_EXEC_ARGV, tsRunner } = ownOptions(options)
+
   let ext = path.extname(workerPath)
 
   if (
@@ -783,14 +791,19 @@ const workerPreload = path.resolve(_dirname, '../register.cjs')
  */
 export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( // eslint-disable-line sonarjs/cognitive-complexity
   workerPath: string,
-  {
-    timeout = DEFAULT_TIMEOUT,
+  options: SynckitOptions = {},
+) {
+  // Read own properties only: a polluted `Object.prototype` otherwise supplies options the
+  // caller never passed. `execArgv` is the dangerous one, since it reaches the Worker
+  // constructor and can preload arbitrary code (CWE-1321).
+  let {
     execArgv = DEFAULT_EXEC_ARGV,
+    timeout = DEFAULT_TIMEOUT,
     tsRunner = DEFAULT_TS_RUNNER,
     transferList = [],
     globalShims = DEFAULT_GLOBAL_SHIMS,
-  }: SynckitOptions = {},
-) {
+  } = ownOptions(options)
+
   const { port1: mainPort, port2: workerPort } = new MessageChannel()
 
   // A nested worker can forward the arguments this code added at the level above, guard pair
@@ -944,6 +957,10 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
     ...finalExecArgv,
   ]
 
+  // read once and only when it is the environment's own, so a polluted `Object.prototype` cannot
+  // inject a preload into the worker's environment
+  const nodeOptionsEnv = getEnv('NODE_OPTIONS')
+
   let worker: Worker
   try {
     worker = new Worker(workerEntry, {
@@ -953,7 +970,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
         : {
             ...process.env,
             NODE_OPTIONS: `${pnpPreload}${REQUIRE_ABBR_FLAG} ${JSON.stringify(workerPreload)}${
-              process.env.NODE_OPTIONS ? ` ${process.env.NODE_OPTIONS}` : ''
+              nodeOptionsEnv ? ` ${nodeOptionsEnv}` : ''
             }`,
           },
       // the TypeScript runner's own `-r` entries stay; the guard is not one of them here

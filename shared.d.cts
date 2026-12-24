@@ -1,19 +1,30 @@
 // The declaration of `shared.cjs`, which is JSDoc-typed and checked (`// @ts-check`). Keep the
 // two in sync: the build compiles `src` with `allowJs` disabled, so this file — not the
 // JavaScript — is what `src/helpers.ts` and consumers resolve.
-/** Index of the notification byte in a worker's slice of the shared buffer.
+
+/**
+ * Index of the notification byte in a worker's slice of the shared buffer.
  *
  * @internal
  */
 export declare const NOTIFY_INDEX: number
 
-/** The `NODE_OPTIONS` workers inherit, split the way the runtime reads it.
+/**
+ * The `NODE_OPTIONS` workers inherit, split the way the runtime reads it.
  *
  * @internal
  */
 export declare const NODE_OPTIONS: string[]
 
-/** The value of a flag, `''` when it is set without one, or `undefined` when it is not set.
+/**
+ * Reads a process environment variable only when the environment has it as its own property.
+ *
+ * @internal
+ */
+export declare const getEnv: (name: string) => string | undefined
+
+/**
+ * The value of a flag, `''` when it is set without one, or `undefined` when it is not set.
  *
  * `execArgv` is read in addition to the process's own argv, which is always in play — a worker's
  * argv is merged on top of it.
@@ -26,7 +37,8 @@ export declare const getFlag: (
   execArgv?: string[],
 ) => string | undefined
 
-/** Every value a flag carries, in the order the runtime applies them, which is what a flag whose
+/**
+ * Every value a flag carries, in the order the runtime applies them, which is what a flag whose
  * occurrences accumulate needs.
  *
  * @internal
@@ -36,19 +48,22 @@ export declare const getFlagValues: (
   execArgv?: string[],
 ) => string[]
 
-/** The running Node version.
+/**
+ * The running Node version.
  *
  * @internal
  */
 export declare const NODE_VERSION: string
 
-/** Compares a version against the running Node.
+/**
+ * Compares a version against the running Node.
  *
  * @internal
  */
 export declare const compareNodeVersion: (version: string) => number
 
-/** Compares two versions.
+/**
+ * Compares two versions.
  *
  * @internal
  */
@@ -57,13 +72,15 @@ export declare const compareVersion: (
   version2: string,
 ) => number
 
-/** Splits a version into its numeric parts.
+/**
+ * Splits a version into its numeric parts.
  *
  * @internal
  */
 export declare const parseVersion: (version: string) => number[]
 
-/** Reserves this worker's slice of the process-wide shared buffer.
+/**
+ * Reserves this worker's slice of the process-wide shared buffer.
  *
  * @internal
  */

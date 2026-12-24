@@ -1,3 +1,5 @@
+import { getEnv } from '../shared.cjs'
+
 import { compareNodeVersion, hasFlag } from './common.js'
 import type { GlobalShim, ValueOf } from './types.js'
 
@@ -22,12 +24,10 @@ export const TsRunner = {
 
 export type TsRunner = ValueOf<typeof TsRunner>
 
-const {
-  SYNCKIT_EXEC_ARGV = '',
-  SYNCKIT_GLOBAL_SHIMS,
-  SYNCKIT_TIMEOUT,
-  SYNCKIT_TS_RUNNER,
-} = process.env
+const SYNCKIT_EXEC_ARGV = getEnv('SYNCKIT_EXEC_ARGV') ?? ''
+const SYNCKIT_GLOBAL_SHIMS = getEnv('SYNCKIT_GLOBAL_SHIMS')
+const SYNCKIT_TIMEOUT = getEnv('SYNCKIT_TIMEOUT')
+const SYNCKIT_TS_RUNNER = getEnv('SYNCKIT_TS_RUNNER')
 
 // https://github.com/privatenumber/tsx/issues/354
 export const TS_ESM_PARTIAL_SUPPORTED =

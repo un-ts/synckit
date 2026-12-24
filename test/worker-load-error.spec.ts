@@ -1211,3 +1211,85 @@ test('execArgv from the options sets the rejection mode the guard sees', () => {
   expect(failureOf(thrown, 1)).toContain('warned rejection')
   expect(failureOf(thrown, 2)).toContain('warned rejection')
 })
+
+test('options inherited from Object.prototype do not reach the worker', () => {
+  const marker = path.join(tmpdir, 'polluted-exec-argv.txt')
+  const pollutedPreload = writeWorker(
+    'polluted-preload.cjs',
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'polluted')`,
+  )
+  const worker = writeWorker('polluted-options.cjs', cjsWorker(identityWorker))
+  // type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
+  const objectPrototype = Object.prototype as Record<string, unknown>
+  const previous = Object.getOwnPropertyDescriptor(objectPrototype, 'execArgv')
+
+  // what a prototype pollution primitive can leave behind: an `execArgv` no caller passed
+  Object.defineProperty(objectPrototype, 'execArgv', {
+    configurable: true,
+    value: [REQUIRE_ABBR_FLAG, pollutedPreload],
+    writable: true,
+  })
+
+  try {
+    const syncFn = createSyncFn<(value: number) => number>(worker, {
+      timeout: TIMEOUT,
+    })
+
+    expect(syncFn(1)).toBe(1)
+    expect(fs.existsSync(marker)).toBe(false)
+  } finally {
+    if (previous) {
+      Object.defineProperty(objectPrototype, 'execArgv', previous)
+    } else {
+      delete objectPrototype.execArgv
+    }
+  }
+})
+
+test('environment variables inherited from Object.prototype do not configure the worker', () => {
+  const marker = path.join(tmpdir, 'polluted-env.txt')
+  const pollutedPreload = writeWorker(
+    'polluted-env-preload.cjs',
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'polluted')`,
+  )
+  const worker = writeWorker(
+    'polluted-env-worker.cjs',
+    cjsWorker(identityWorker),
+  )
+  const probe = writeWorker(
+    'polluted-env-probe.cjs',
+    `Object.defineProperty(Object.getPrototypeOf({}), 'SYNCKIT_EXEC_ARGV', {
+  configurable: true,
+  value: ${JSON.stringify(`--require,${pollutedPreload}`)},
+  writable: true,
+})
+Object.defineProperty(Object.getPrototypeOf({}), 'NODE_OPTIONS', {
+  configurable: true,
+  value: ${JSON.stringify(`--require ${pollutedPreload}`)},
+  writable: true,
+})
+const fs = require('node:fs')
+const { createSyncFn } = require(${JSON.stringify(workerLibPath)})
+const syncFn = createSyncFn(${JSON.stringify(worker)}, { timeout: ${TIMEOUT} })
+const result = syncFn(41)
+process.stdout.write(JSON.stringify({ result, polluted: fs.existsSync(${JSON.stringify(marker)}) }))
+`,
+  )
+  const env = { ...process.env }
+  for (const name of [
+    'NODE_OPTIONS',
+    'SYNCKIT_EXEC_ARGV',
+    'SYNCKIT_GLOBAL_SHIMS',
+    'SYNCKIT_TIMEOUT',
+    'SYNCKIT_TS_RUNNER',
+  ]) {
+    delete env[name]
+  }
+
+  const output = execFileSync(process.execPath, [probe], {
+    encoding: 'utf8',
+    env,
+  })
+
+  expect(JSON.parse(output)).toEqual({ result: 41, polluted: false })
+})
