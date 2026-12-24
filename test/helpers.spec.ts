@@ -449,17 +449,17 @@ describe('helpers', () => {
       })
 
       // https://github.com/un-ts/synckit/issues/289
-      test.each<[string, boolean, string | undefined]>([
-        ['22.6.0', false, STRIP_TYPES_FLAG],
-        ['22.17.1', false, TRANSFORM_TYPES_FLAG],
-        ['22.18.0', true, undefined],
-        ['22.23.4', true, undefined],
-        ['23.5.0', false, TRANSFORM_TYPES_FLAG],
-        ['23.6.0', true, undefined],
-        ['24.0.0', true, undefined],
+      test.each<[string, boolean, string[]]>([
+        ['22.6.0', false, [STRIP_TYPES_FLAG]],
+        ['22.17.1', false, [TRANSFORM_TYPES_FLAG]],
+        ['22.18.0', true, []],
+        ['22.23.4', true, []],
+        ['23.5.0', false, [TRANSFORM_TYPES_FLAG]],
+        ['23.6.0', true, []],
+        ['24.0.0', true, []],
       ])(
         'Node %s strips types by default: %s',
-        async (version, stripsByDefault, expectedFlag) => {
+        async (version, stripsByDefault, expectedFlags) => {
           setNodeVersion(version)
           jest.resetModules()
           const synckit = await import('synckit')
@@ -470,11 +470,12 @@ describe('helpers', () => {
             tsRunner: TsRunner.Node,
           })
 
-          const typesFlag = [STRIP_TYPES_FLAG, TRANSFORM_TYPES_FLAG].find(
-            flag => execArgv.includes(flag),
-          )
-
-          expect(typesFlag).toBe(expectedFlag)
+          expect(
+            execArgv.filter(
+              flag =>
+                flag === STRIP_TYPES_FLAG || flag === TRANSFORM_TYPES_FLAG,
+            ),
+          ).toEqual(expectedFlags)
         },
       )
     })
