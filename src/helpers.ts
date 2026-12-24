@@ -427,20 +427,18 @@ export const setupTsRunner = (
         }
 
         if (
-          STRIP_TYPES_BY_DEFAULT ||
-          execArgv.includes(STRIP_TYPES_FLAG) ||
-          execArgv.includes(TRANSFORM_TYPES_FLAG)
+          !STRIP_TYPES_BY_DEFAULT &&
+          !execArgv.includes(STRIP_TYPES_FLAG) &&
+          !execArgv.includes(TRANSFORM_TYPES_FLAG)
         ) {
-          break
+          execArgv = [
+            // >=
+            compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0
+              ? TRANSFORM_TYPES_FLAG
+              : STRIP_TYPES_FLAG,
+            ...execArgv,
+          ]
         }
-
-        execArgv = [
-          // >=
-          compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0
-            ? TRANSFORM_TYPES_FLAG
-            : STRIP_TYPES_FLAG,
-          ...execArgv,
-        ]
 
         break
       }
