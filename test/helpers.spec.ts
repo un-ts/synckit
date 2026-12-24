@@ -16,6 +16,7 @@ import {
   testIf,
   workerCjsPath,
   workerCjsTsPath,
+  workerJsPath,
   workerMjsAsMtsPath,
   workerMtsPath,
   workerTsPath,
@@ -488,7 +489,7 @@ describe('helpers', () => {
       })
 
       try {
-        const { execArgv } = setupTsRunner(workerTsPath, {
+        const { execArgv } = setupTsRunner(workerJsPath, {
           tsRunner: TsRunner.Node,
         })
 
