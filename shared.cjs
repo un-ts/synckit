@@ -109,6 +109,20 @@ const splitNodeOptions = value => {
   return args
 }
 
+// type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
+const hasOwnProperty = Object.prototype.hasOwnProperty
+/**
+ * @param {object} object
+ * @param {string} property
+ * @returns {boolean} Whether the object has the property as its own.
+ */
+const hasOwnFallback = (object, property) =>
+  hasOwnProperty.call(object, property)
+/* eslint-disable n/no-unsupported-features/es-builtins -- feature-detected for Node 14 */
+const hasOwn =
+  typeof Object.hasOwn === 'function' ? Object.hasOwn : hasOwnFallback
+/* eslint-enable n/no-unsupported-features/es-builtins */
+
 /**
  * Reads an environment variable only when it is the environment's own property, so a polluted
  * `Object.prototype` cannot supply one the process was never given (CWE-1321).
@@ -116,12 +130,8 @@ const splitNodeOptions = value => {
  * @param {string} name The variable name.
  * @returns {string | undefined} The value, if the environment has it.
  */
-const getEnv = name => {
-  // type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
-  const hasOwn = Object.prototype.hasOwnProperty
-
-  return hasOwn.call(process.env, name) ? process.env[name] : undefined
-}
+const getEnv = name =>
+  hasOwn(process.env, name) ? process.env[name] : undefined
 
 // `NODE_OPTIONS` is inherited by workers and never appears in their `execArgv`, so the preload
 // and `src` read the one environment variable here rather than splitting it again.
