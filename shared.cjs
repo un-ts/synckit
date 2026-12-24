@@ -109,9 +109,23 @@ const splitNodeOptions = value => {
   return args
 }
 
+/**
+ * Reads an environment variable only when it is the environment's own property, so a polluted
+ * `Object.prototype` cannot supply one the process was never given (CWE-1321).
+ *
+ * @param {string} name The variable name.
+ * @returns {string | undefined} The value, if the environment has it.
+ */
+const getEnv = name => {
+  // type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
+  const hasOwn = Object.prototype.hasOwnProperty
+
+  return hasOwn.call(process.env, name) ? process.env[name] : undefined
+}
+
 // `NODE_OPTIONS` is inherited by workers and never appears in their `execArgv`, so the preload
 // and `src` read the one environment variable here rather than splitting it again.
-const NODE_OPTIONS = splitNodeOptions(process.env.NODE_OPTIONS ?? '')
+const NODE_OPTIONS = splitNodeOptions(getEnv('NODE_OPTIONS') ?? '')
 
 /**
  * Removes one pair of matching quotes around a value, which a caller can write by hand in
@@ -268,6 +282,7 @@ module.exports = {
   compareVersion,
   createSharedBufferView,
   extractProperties,
+  getEnv,
   getFlag,
   getFlagValues,
   parseVersion,

@@ -13,6 +13,12 @@ export declare const NOTIFY_INDEX: number
  */
 export declare const NODE_OPTIONS: string[]
 
+/** Reads a process environment variable only when the environment has it as its own property.
+ *
+ * @internal
+ */
+export declare const getEnv: (name: string) => string | undefined
+
 /** The value of a flag, `''` when it is set without one, or `undefined` when it is not set.
  *
  * `execArgv` is read in addition to the process's own argv, which is always in play — a worker's

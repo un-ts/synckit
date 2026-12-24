@@ -473,6 +473,34 @@ describe('helpers', () => {
         })
       }).toThrow('Unknown ts runner')
     })
+
+    test('ignores options inherited from Object.prototype', () => {
+      // type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
+      const objectPrototype = Object.prototype as Record<string, unknown>
+      const previous = Object.getOwnPropertyDescriptor(
+        objectPrototype,
+        'execArgv',
+      )
+      Object.defineProperty(objectPrototype, 'execArgv', {
+        configurable: true,
+        value: [REQUIRE_ABBR_FLAG, '/evil.js'],
+        writable: true,
+      })
+
+      try {
+        const { execArgv } = setupTsRunner(workerTsPath, {
+          tsRunner: TsRunner.Node,
+        })
+
+        expect(execArgv).not.toContain('/evil.js')
+      } finally {
+        if (previous) {
+          Object.defineProperty(objectPrototype, 'execArgv', previous)
+        } else {
+          delete objectPrototype.execArgv
+        }
+      }
+    })
   })
 
   describe('overrideStdio', () => {
