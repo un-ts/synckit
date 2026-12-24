@@ -111,16 +111,20 @@ const splitNodeOptions = value => {
 
 // type-coverage:ignore-next-line -- type-coverage does not type `Object.prototype`
 const hasOwnProperty = Object.prototype.hasOwnProperty
+/* eslint-disable n/no-unsupported-features/es-builtins -- feature-detected for Node 14 */
 /**
- * @param {object} object
- * @param {string} property
+ * Checks an own property without reading the prototype chain.
+ *
+ * @param {object} object The object to inspect.
+ * @param {string} property The property name.
  * @returns {boolean} Whether the object has the property as its own.
  */
-const hasOwnFallback = (object, property) =>
-  hasOwnProperty.call(object, property)
-/* eslint-disable n/no-unsupported-features/es-builtins -- feature-detected for Node 14 */
 const hasOwn =
-  typeof Object.hasOwn === 'function' ? Object.hasOwn : hasOwnFallback
+  typeof Object.hasOwn === 'function'
+    ? Object.hasOwn
+    : /** @type {(object: object, property: string) => boolean} */ (
+        (object, property) => hasOwnProperty.call(object, property)
+      )
 /* eslint-enable n/no-unsupported-features/es-builtins */
 
 /**
