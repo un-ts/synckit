@@ -138,7 +138,7 @@ export interface GlobalShim {
 
 On recent `Node` versions, you may select this runner to execute your worker file (a `.ts` file) in the native runtime.
 
-As of `Node` v22.18 and v23.6, type stripping is enabled by default. Before those releases, it is supported via the `--experimental-strip-types` flag. Visit the [documentation](https://nodejs.org/docs/latest/api/typescript.html#type-stripping) to learn more.
+As of `Node` v22.18 and v23.6, type stripping is enabled by default. On earlier supported versions, use the `--experimental-strip-types` flag. Visit the [documentation](https://nodejs.org/docs/latest/api/typescript.html#type-stripping) to learn more.
 
 Type stripping alone doesn't support [TypeScript features that need code generation](https://nodejs.org/docs/latest/api/typescript.html#typescript-features), like enums or parameter properties. To use them in a worker, add `--experimental-transform-types` to `execArgv` where supported. When type stripping isn't the default and `execArgv` has neither `--experimental-strip-types` nor `--experimental-transform-types`, `synckit` adds the supported flag automatically.
 
