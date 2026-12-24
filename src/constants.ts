@@ -54,9 +54,6 @@ export const TRANSFORM_TYPES_NODE_VERSION = '22.7'
 // https://nodejs.org/docs/latest-v22.x/api/process.html#processfeaturestypescript
 export const FEATURE_TYPESCRIPT_NODE_VERSION = '22.10'
 
-// https://nodejs.org/docs/latest-v23.x/api/typescript.html#type-stripping
-export const DEFAULT_TYPES_NODE_VERSION = '23.6'
-
 /**
  * Whether this Node strips types by default, so a worker needs no flag to run a `.ts` file.
  *
@@ -68,7 +65,7 @@ export const DEFAULT_TYPES_NODE_VERSION = '23.6'
  * @see https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V22.md#22.18.0
  */
 export const STRIP_TYPES_BY_DEFAULT =
-  compareNodeVersion(DEFAULT_TYPES_NODE_VERSION) >= 0 ||
+  compareNodeVersion('23.6') >= 0 ||
   (compareNodeVersion('22.18') >= 0 && compareNodeVersion('23') < 0)
 
 export const STRIP_TYPES_FLAG = '--experimental-strip-types'
