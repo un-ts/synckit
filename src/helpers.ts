@@ -22,7 +22,7 @@ import {
   getFlagValues,
 } from '../shared.cjs'
 
-import { compareNodeVersion } from './common.js'
+import { compareNodeVersion, hasFlag } from './common.js'
 import {
   DEFAULT_EXEC_ARGV,
   DEFAULT_GLOBAL_SHIMS,
@@ -426,16 +426,18 @@ export const setupTsRunner = (
           throw new Error('type stripping is disabled explicitly')
         }
 
+        // The worker inherits `NODE_OPTIONS`, but not the parent's CLI flags.
         if (
-          !STRIP_TYPES_BY_DEFAULT &&
-          !execArgv.includes(STRIP_TYPES_FLAG) &&
-          !execArgv.includes(TRANSFORM_TYPES_FLAG)
+          stripTypesIndex === -1 &&
+          transformTypesIndex === -1 &&
+          (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAG))
         ) {
           execArgv = [
+            STRIP_TYPES_BY_DEFAULT ||
             // >=
-            compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0
-              ? TRANSFORM_TYPES_FLAG
-              : STRIP_TYPES_FLAG,
+            compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) < 0
+              ? STRIP_TYPES_FLAG
+              : TRANSFORM_TYPES_FLAG,
             ...execArgv,
           ]
         }

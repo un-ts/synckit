@@ -13,6 +13,7 @@ import { createSharedBufferView, getFlag } from '../shared.cjs'
 
 import {
   _dirname,
+  testIf,
   workerCjsPath,
   workerCjsTsPath,
   workerJsPath,
@@ -25,11 +26,14 @@ import {
   IMPORT_FLAG,
   LOADER_FLAG,
   NODE_VERSION,
+  NO_STRIP_TYPES_FLAG,
   REQUIRE_ABBR_FLAG,
   REQUIRE_FLAG,
+  STRIP_TYPES_NODE_VERSION,
   STRIP_TYPES_FLAG,
   TRANSFORM_TYPES_FLAG,
   TsRunner,
+  compareNodeVersion,
   dataUrl,
   extractProperties,
   generateGlobals,
@@ -492,6 +496,71 @@ describe('helpers', () => {
           })
 
           expect(execArgv).toEqual([flag])
+        },
+      )
+
+      test('overrides an inherited disabled flag on a default version', async () => {
+        setNodeVersion('22.18.0')
+        const features = Object.getOwnPropertyDescriptor(
+          process.features,
+          'typescript',
+        )
+        Object.defineProperty(process.features, 'typescript', {
+          configurable: true,
+          value: 'strip',
+        })
+        const nodeOptions = process.env.NODE_OPTIONS
+
+        process.env.NODE_OPTIONS = NO_STRIP_TYPES_FLAG
+        try {
+          jest.resetModules()
+          const synckit = await import('synckit')
+          const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.Node,
+            execArgv: [],
+          })
+
+          expect(execArgv).toEqual([STRIP_TYPES_FLAG])
+        } finally {
+          if (nodeOptions == null) {
+            delete process.env.NODE_OPTIONS
+          } else {
+            process.env.NODE_OPTIONS = nodeOptions
+          }
+          if (features) {
+            Object.defineProperty(process.features, 'typescript', features)
+          } else {
+            Reflect.deleteProperty(process.features, 'typescript')
+          }
+        }
+      })
+
+      testIf(compareNodeVersion(STRIP_TYPES_NODE_VERSION) >= 0)(
+        'loads a TS worker when NODE_OPTIONS disables stripping and CLI enables it',
+        () => {
+          const dir = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'synckit-inherited-strip-'),
+          )
+          const probe = path.join(dir, 'probe.cjs')
+          fs.writeFileSync(
+            probe,
+            `const { createSyncFn } = require(${JSON.stringify(
+              path.join(_dirname, '../lib/index.cjs'),
+            )})
+const fn = createSyncFn(${JSON.stringify(workerTsPath)})
+process.stdout.write(String(fn(1, 0)))`,
+          )
+          try {
+            // eslint-disable-next-line jest/no-standalone-expect
+            expect(
+              execFileSync(process.execPath, [STRIP_TYPES_FLAG, probe], {
+                encoding: 'utf8',
+                env: { ...process.env, NODE_OPTIONS: NO_STRIP_TYPES_FLAG },
+              }),
+            ).toBe('1')
+          } finally {
+            fs.rmSync(dir, { recursive: true, force: true })
+          }
         },
       )
     })
