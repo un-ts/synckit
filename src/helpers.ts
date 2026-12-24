@@ -426,24 +426,21 @@ export const setupTsRunner = (
           throw new Error('type stripping is disabled explicitly')
         }
 
-        if (STRIP_TYPES_BY_DEFAULT) {
+        if (
+          STRIP_TYPES_BY_DEFAULT ||
+          execArgv.includes(STRIP_TYPES_FLAG) ||
+          execArgv.includes(TRANSFORM_TYPES_FLAG)
+        ) {
           break
         }
 
-        if (
+        execArgv = [
           // >=
-          compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0 &&
-          !execArgv.includes(STRIP_TYPES_FLAG) &&
-          !execArgv.includes(TRANSFORM_TYPES_FLAG)
-        ) {
-          execArgv = [TRANSFORM_TYPES_FLAG, ...execArgv]
-        } else if (
-          // >=
-          compareNodeVersion(STRIP_TYPES_NODE_VERSION) >= 0 &&
-          !execArgv.includes(STRIP_TYPES_FLAG)
-        ) {
-          execArgv = [STRIP_TYPES_FLAG, ...execArgv]
-        }
+          compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0
+            ? TRANSFORM_TYPES_FLAG
+            : STRIP_TYPES_FLAG,
+          ...execArgv,
+        ]
 
         break
       }

@@ -479,18 +479,21 @@ describe('helpers', () => {
         },
       )
 
-      test('keeps an explicit strip-only flag when Node needs one', async () => {
-        setNodeVersion('22.17.1')
-        jest.resetModules()
-        const synckit = await import('synckit')
+      test.each<[string]>([[STRIP_TYPES_FLAG], [TRANSFORM_TYPES_FLAG]])(
+        'keeps an explicit %s flag when Node needs one',
+        async flag => {
+          setNodeVersion('22.17.1')
+          jest.resetModules()
+          const synckit = await import('synckit')
 
-        const { execArgv } = synckit.setupTsRunner(workerTsPath, {
-          tsRunner: TsRunner.Node,
-          execArgv: [STRIP_TYPES_FLAG],
-        })
+          const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.Node,
+            execArgv: [flag],
+          })
 
-        expect(execArgv).toEqual([STRIP_TYPES_FLAG])
-      })
+          expect(execArgv).toEqual([flag])
+        },
+      )
     })
 
     test('should handle OXC runner', () => {
