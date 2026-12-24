@@ -489,9 +489,7 @@ describe('helpers', () => {
       })
 
       try {
-        const { execArgv } = setupTsRunner(workerJsPath, {
-          tsRunner: TsRunner.Node,
-        })
+        const { execArgv } = setupTsRunner(workerJsPath)
 
         expect(execArgv).not.toContain('/evil.js')
       } finally {
