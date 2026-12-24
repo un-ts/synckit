@@ -502,6 +502,20 @@ describe('helpers', () => {
         }
       }
     })
+
+    test('keeps own non-enumerable options', () => {
+      const options: { execArgv?: string[] } = {}
+      Object.defineProperty(options, 'execArgv', {
+        configurable: true,
+        value: [REQUIRE_ABBR_FLAG, '/own.js'],
+        enumerable: false,
+        writable: true,
+      })
+
+      const { execArgv } = setupTsRunner(workerJsPath, options)
+
+      expect(execArgv).toContain('/own.js')
+    })
   })
 
   describe('overrideStdio', () => {

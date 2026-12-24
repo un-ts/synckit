@@ -324,11 +324,12 @@ const resolvePnpApiPath = (): string | undefined => {
 }
 
 /**
- * Copies an options object's own enumerable properties onto a null-prototype object, so a
- * polluted `Object.prototype` cannot supply options the caller never passed (CWE-1321).
+ * Copies an options object's own properties (including non-enumerable ones) onto a
+ * null-prototype object, so a polluted `Object.prototype` cannot supply options the caller
+ * never passed (CWE-1321).
  */
 const ownOptions = <T extends object>(options: T): T =>
-  Object.assign(Object.create(null), options) as T
+  Object.create(null, Object.getOwnPropertyDescriptors(options)) as T
 
 export const setupTsRunner = (
   workerPath: string,
