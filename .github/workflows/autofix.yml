@@ -28,7 +28,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          yarn --immutable
+          yarn --no-immutable
           cd test/fixtures/yarn-pnp
           yarn --immutable
           cd ../bun
