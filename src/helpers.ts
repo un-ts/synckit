@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -603,10 +602,6 @@ export const setupTsRunner = (
     execArgv,
   }
 }
-
-export const md5Hash = (text: string) =>
-  // eslint-disable-next-line sonarjs/hashing
-  createHash('md5').update(text).digest('hex')
 
 export const encodeImportModule = (
   moduleNameOrGlobalShim: GlobalShim | string,

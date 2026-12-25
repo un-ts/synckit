@@ -40,7 +40,6 @@ import {
   hasImportFlag,
   hasLoaderFlag,
   hasRequireFlag,
-  md5Hash,
   overrideStdio,
   setupTsRunner,
   type StdioChunk,
@@ -345,14 +344,6 @@ describe('helpers', () => {
       const code = 'const x = "a&b=c"; // special chars: <>?#'
       const url = dataUrl(code)
       expect(decodeURIComponent(url.href.split(',')[1])).toBe(code)
-    })
-  })
-
-  describe('md5Hash', () => {
-    test('should generate correct md5 hash', () => {
-      expect(md5Hash('test')).toBe('098f6bcd4621d373cade4e832627b4f6')
-      expect(md5Hash('')).toBe('d41d8cd98f00b204e9800998ecf8427e')
-      expect(md5Hash('synckit')).toBe('0719a57dc09033554c7ef84bd4311cf6')
     })
   })
 
