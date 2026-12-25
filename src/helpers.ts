@@ -435,7 +435,7 @@ export const setupTsRunner = (
         ) {
           execArgv = [
             STRIP_TYPES_BY_DEFAULT ||
-            // >=
+            // <
             compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) < 0
               ? STRIP_TYPES_FLAG
               : TRANSFORM_TYPES_FLAG,
