@@ -256,7 +256,7 @@ const abortRequest = (mainPort: MessagePort, id: number) => {
  * does, and a new notification changes the value and returns early. Nothing here touches the
  * counter, so it cannot drift.
  *
- * @param sharedBufferView - This worker's slice of the shared buffer.
+ * @param sharedBufferView - This worker's notification buffer.
  * @param emptyReads - How many consecutive empty reads there have been.
  * @param deadline - When the call's budget runs out, or `undefined` when it has none.
  * @param remaining - Milliseconds left of that budget, or `undefined`.
@@ -549,6 +549,7 @@ export const setupTsRunner = (
   // resolved even when the project already preloads it: the worker's own `NODE_OPTIONS` puts its
   // guard behind this require, so `startWorkerThread` needs the path either way
   const pnpApiPath = resolvePnpApiPath()
+  let resolvedPnpLoaderPath: string | undefined
 
   // a `--require`/`-r` that already loads the pnp API is skipped; only a value equal to it counts.
   // The require itself is not added here: the worker is given it through its own `NODE_OPTIONS`,
@@ -587,7 +588,8 @@ export const setupTsRunner = (
         // Transform path to file URL because nodejs does not accept
         // absolute Windows paths in the --experimental-loader option.
         // https://github.com/un-ts/synckit/issues/123
-        execArgv = [LOADER_FLAG, pnpLoaderUrl, ...execArgv]
+        resolvedPnpLoaderPath = pnpLoaderUrl
+        execArgv = [LOADER_FLAG, resolvedPnpLoaderPath, ...execArgv]
       }
     }
   }
@@ -600,6 +602,7 @@ export const setupTsRunner = (
     tsUseEsm,
     workerPath,
     pnpApiPath,
+    pnpLoaderPath: resolvedPnpLoaderPath,
     execArgv,
   }
 }
@@ -828,6 +831,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
     tsRunner: finalTsRunner,
     workerPath: finalWorkerPath,
     pnpApiPath,
+    pnpLoaderPath,
     execArgv: finalExecArgv,
   } = setupTsRunner(workerPath, { execArgv, tsRunner })
 
@@ -911,7 +915,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
 
   const workerOptions = {
     eval: useEval,
-    workerData: { sharedBufferView, workerPort },
+    workerData: { sharedBufferView, workerPort, pnpLoaderPath },
     transferList: [workerPort, ...transferList],
   }
 
@@ -940,10 +944,11 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   // On that path the guard is put into `execArgv` as well. `NODE_OPTIONS` is what the check decided
   // to trust, but a caller can clear the variable before creating a nested worker, and then nothing
   // would preload the guard — the load failure it exists to report would go unreported instead. A
-  // duplicate preload is the worst case, which the module cache and the per-slice state absorb. The
-  // pair added at the level above was dropped before the runner selection, so this stays one per
-  // level. The PnP API still leads the guard here: on this path the API is not in `NODE_OPTIONS`,
-  // and the guard's own path is inside the project's archive until the API has patched resolution
+  // duplicate preload is the worst case, which the module cache and the per-worker armed state
+  // absorb. The pair added at the level above was dropped before the runner selection, so this
+  // stays one per level. The PnP API still leads the guard here: on this path the API is not in
+  // `NODE_OPTIONS`, and the guard's own path is inside the project's archive until the API has
+  // patched resolution
   const guardExecArgv = [
     ...(pnpApiPath ? [REQUIRE_ABBR_FLAG, pnpApiPath] : []),
     REQUIRE_ABBR_FLAG,

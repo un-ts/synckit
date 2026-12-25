@@ -255,8 +255,8 @@ const installWorkerLoadGuard = data => {
  * @param {Int32Array} sharedBufferView
  */
 const markWorkerRegistered = sharedBufferView => {
-  // mirror `installWorkerLoadGuard`: without a view there is no slice to mark, and a `WeakSet`
-  // rejects a non-object key
+  // mirror `installWorkerLoadGuard`: without a view there is no notification buffer to mark, and
+  // a `WeakSet` rejects a non-object key
   if (!sharedBufferView) {
     return
   }

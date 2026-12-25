@@ -24,6 +24,7 @@ export interface MainToWorkerCommandMessage {
 export interface WorkerData {
   sharedBufferView: Int32Array
   workerPort: MessagePort
+  pnpLoaderPath: string | undefined
 }
 
 /**
