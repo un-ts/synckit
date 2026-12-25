@@ -549,7 +549,6 @@ export const setupTsRunner = (
   // resolved even when the project already preloads it: the worker's own `NODE_OPTIONS` puts its
   // guard behind this require, so `startWorkerThread` needs the path either way
   const pnpApiPath = resolvePnpApiPath()
-  let resolvedPnpLoaderPath: string | undefined
 
   // a `--require`/`-r` that already loads the pnp API is skipped; only a value equal to it counts.
   // The require itself is not added here: the worker is given it through its own `NODE_OPTIONS`,
@@ -588,8 +587,7 @@ export const setupTsRunner = (
         // Transform path to file URL because nodejs does not accept
         // absolute Windows paths in the --experimental-loader option.
         // https://github.com/un-ts/synckit/issues/123
-        resolvedPnpLoaderPath = pnpLoaderUrl
-        execArgv = [LOADER_FLAG, resolvedPnpLoaderPath, ...execArgv]
+        execArgv = [LOADER_FLAG, pnpLoaderUrl, ...execArgv]
       }
     }
   }
@@ -602,7 +600,6 @@ export const setupTsRunner = (
     tsUseEsm,
     workerPath,
     pnpApiPath,
-    pnpLoaderPath: resolvedPnpLoaderPath,
     execArgv,
   }
 }
@@ -831,7 +828,6 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
     tsRunner: finalTsRunner,
     workerPath: finalWorkerPath,
     pnpApiPath,
-    pnpLoaderPath,
     execArgv: finalExecArgv,
   } = setupTsRunner(workerPath, { execArgv, tsRunner })
 
@@ -915,7 +911,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
 
   const workerOptions = {
     eval: useEval,
-    workerData: { sharedBufferView, workerPort, pnpLoaderPath },
+    workerData: { sharedBufferView, workerPort },
     transferList: [workerPort, ...transferList],
   }
 
