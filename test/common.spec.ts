@@ -1,40 +1,8 @@
 import { jest } from '@jest/globals'
 
-import { getLastFlagName } from '../shared.cjs'
-
 import { compareVersion } from 'synckit'
 
 describe('common', () => {
-  describe('getLastFlagName', () => {
-    const flags = new Set([
-      '--experimental-strip-types',
-      '--no-experimental-strip-types',
-    ])
-
-    it('returns the last matching flag, handling values', () => {
-      expect(
-        getLastFlagName(flags, [
-          '--no-experimental-strip-types',
-          '--experimental-strip-types',
-        ]),
-      ).toBe('--experimental-strip-types')
-      expect(
-        getLastFlagName(flags, [
-          '--experimental-strip-types',
-          'value',
-          '--no-experimental-strip-types',
-        ]),
-      ).toBe('--no-experimental-strip-types')
-      expect(getLastFlagName(flags, ['--experimental-strip-types=value'])).toBe(
-        '--experimental-strip-types',
-      )
-    })
-
-    it('returns undefined when no flag matches', () => {
-      expect(getLastFlagName(flags, ['--conditions', 'module'])).toBeUndefined()
-    })
-  })
-
   describe('hasFlag', () => {
     let hasFlag: (flag: string) => boolean
 

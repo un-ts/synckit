@@ -20,10 +20,9 @@ import {
   getEnv,
   getFlag,
   getFlagValues,
-  getLastFlagName,
 } from '../shared.cjs'
 
-import { compareNodeVersion } from './common.js'
+import { compareNodeVersion, hasFlag } from './common.js'
 import {
   DEFAULT_EXEC_ARGV,
   DEFAULT_GLOBAL_SHIMS,
@@ -97,12 +96,6 @@ const isPkgAvailableFrom = (pkg: string, base: string) => {
 
 // `--conditions` accumulates, so every occurrence counts, and `-C` is its short form
 const CONDITIONS_FLAGS = new Set(['--conditions', '-C'])
-
-const TYPE_STRIPPING_FLAGS = new Set([
-  STRIP_TYPES_FLAG,
-  TRANSFORM_TYPES_FLAG,
-  NO_STRIP_TYPES_FLAG,
-])
 
 /**
  * Whether `require(esm)` — and with it the `module-sync` condition — is on by default for this
@@ -391,12 +384,13 @@ export const setupTsRunner = (
       }
     }
 
-    const stripTypesIndex = execArgv.lastIndexOf(STRIP_TYPES_FLAG)
-    const transformTypesIndex = execArgv.lastIndexOf(TRANSFORM_TYPES_FLAG)
-    const noStripTypesIndex = execArgv.lastIndexOf(NO_STRIP_TYPES_FLAG)
+    const stripTypesIndex = execArgv.indexOf(STRIP_TYPES_FLAG)
+    const transformTypesIndex = execArgv.indexOf(TRANSFORM_TYPES_FLAG)
+    const noStripTypesIndex = execArgv.indexOf(NO_STRIP_TYPES_FLAG)
 
     const execArgvNoStripTypes =
-      noStripTypesIndex > Math.max(stripTypesIndex, transformTypesIndex)
+      noStripTypesIndex > stripTypesIndex ||
+      noStripTypesIndex > transformTypesIndex
 
     const noStripTypes =
       execArgvNoStripTypes ||
@@ -432,18 +426,12 @@ export const setupTsRunner = (
           throw new Error('type stripping is disabled explicitly')
         }
 
-        // The worker inherits `NODE_OPTIONS`, but not the parent's CLI flags.
-        const inheritedTypeFlag = getLastFlagName(
-          TYPE_STRIPPING_FLAGS,
-          NODE_OPTIONS,
-        )
-
         if (
-          stripTypesIndex === -1 &&
-          transformTypesIndex === -1 &&
-          inheritedTypeFlag !== STRIP_TYPES_FLAG &&
-          inheritedTypeFlag !== TRANSFORM_TYPES_FLAG &&
-          (!STRIP_TYPES_BY_DEFAULT || inheritedTypeFlag === NO_STRIP_TYPES_FLAG)
+          !execArgv.includes(STRIP_TYPES_FLAG) &&
+          !execArgv.includes(TRANSFORM_TYPES_FLAG) &&
+          !NODE_OPTIONS.includes(STRIP_TYPES_FLAG) &&
+          !NODE_OPTIONS.includes(TRANSFORM_TYPES_FLAG) &&
+          (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAG))
         ) {
           execArgv = [
             STRIP_TYPES_BY_DEFAULT ||

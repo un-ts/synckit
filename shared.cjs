@@ -164,7 +164,8 @@ const unquote = value =>
 const flagArgs = execArgv => [...NODE_OPTIONS, ...process.execArgv, ...execArgv]
 
 /**
- * Every matching flag in `args`, in the order the runtime applies them.
+ * Every value a flag carries, in the order the runtime applies them, `''` for one set without a
+ * value.
  *
  * `flag` is one name, or a set of names when the same flag has aliases (`-r` and `--require`), so
  * one lookup covers them all. A name can carry its value joined with `=` or in the next argument,
@@ -172,12 +173,12 @@ const flagArgs = execArgv => [...NODE_OPTIONS, ...process.execArgv, ...execArgv]
  *
  * @param {Set<string> | string} flag The flag name, or the names it can have.
  * @param {string[]} args The arguments to read.
- * @returns {Array<{ name: string; value: string }>} The matching flags and their values.
+ * @returns {string[]} The values.
  */
-const flagEntries = (flag, args) => {
+const flagValues = (flag, args) => {
   const flags = typeof flag === 'string' ? new Set([flag]) : flag
-  /** @type {Array<{ name: string; value: string }>} */
-  const entries = []
+  /** @type {string[]} */
+  const values = []
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]
     const separator = arg.indexOf('=')
@@ -188,45 +189,19 @@ const flagEntries = (flag, args) => {
     const next = args[index + 1]
     const hasNextValue =
       separator === -1 && next != null && !next.startsWith('-')
-    entries.push({
-      name,
-      value:
-        separator === -1
-          ? hasNextValue
-            ? unquote(next)
-            : ''
-          : unquote(arg.slice(separator + 1)),
-    })
+    values.push(
+      separator === -1
+        ? hasNextValue
+          ? unquote(next)
+          : ''
+        : unquote(arg.slice(separator + 1)),
+    )
     // a value taken from the next argument is not a flag of its own
     if (hasNextValue) {
       index++
     }
   }
-  return entries
-}
-
-/**
- * Every value a flag carries, in the order the runtime applies them, `''` for one set without a
- * value.
- *
- * @param {Set<string> | string} flag The flag name, or the names it can have.
- * @param {string[]} args The arguments to read.
- * @returns {string[]} The values.
- */
-const flagValues = (flag, args) =>
-  flagEntries(flag, args).map(entry => entry.value)
-
-/**
- * The name of the last matching flag in `args`, using the same rules as {@link flagValues}.
- *
- * @param {Set<string> | string} flag The flag name, or the names it can have.
- * @param {string[]} args The arguments to read.
- * @returns {string | undefined} The last matching flag name, if any.
- */
-const getLastFlagName = (flag, args) => {
-  const entries = flagEntries(flag, args)
-  // eslint-disable-next-line unicorn-x/prefer-at -- Node 14 and 16.0-16.5 lack Array.prototype.at
-  return entries[entries.length - 1]?.name
+  return values
 }
 
 /**
@@ -323,6 +298,5 @@ module.exports = {
   getEnv,
   getFlag,
   getFlagValues,
-  getLastFlagName,
   parseVersion,
 }
