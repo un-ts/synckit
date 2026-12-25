@@ -14,9 +14,9 @@ import { _dirname } from './helpers.js'
 //
 // Under Yarn PnP the package lives inside a zip archive, so `register.cjs` cannot be read until
 // `.pnp.cjs` has patched module resolution. The guard therefore has to sit *behind* the PnP API
-// require in the worker's own `NODE_OPTIONS`, and the "already inherited" check has to find it
-// there rather than only at the first argument. These tests start no thread: the worker
-// constructor is captured directly, which is what makes the exact ordering observable.
+// require in the worker's own `NODE_OPTIONS`, ahead of any inherited preloads. These tests start no
+// thread: the worker constructor is captured directly, which is what makes the exact ordering
+// observable.
 
 // per run, so a parallel suite cannot see this one's files and the cleanup cannot remove its own
 const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'synckit-pnp-guard-'))
