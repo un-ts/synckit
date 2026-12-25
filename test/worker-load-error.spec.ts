@@ -78,6 +78,22 @@ const expectThrows = (fn: () => unknown) => {
   return caught as Error & { code?: string }
 }
 
+const aliveMarker = (name: string, extra = '') => {
+  const marker = path.join(tmpdir, `${name}.marker`)
+  return {
+    marker,
+    code: `const fs = require('node:fs')
+${extra}setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
+
+`,
+  }
+}
+
+const expectWorkerStopped = async (marker: string) => {
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  expect(fs.existsSync(marker)).toBe(false)
+}
+
 /** Writes the worker from this body, and returns the synchronous function its caller gets. */
 const syncFnFor = <T extends AnyFn>(
   name: string,
@@ -680,38 +696,40 @@ setTimeout(() => {
   expect(failureOf(syncFn)).toContain('boom while a call is in flight')
 })
 
-test('a worker handler does not keep a worker after a failure', async () => {
-  const marker = path.join(tmpdir, 'own-handler-keeps-running.marker')
-  const syncFn = syncFnFor<(value: number) => number>(
-    'own-handler.cjs',
-    throwOnFirstCallWorker(
-      'handled by the worker',
-      `const fs = require('node:fs')
-process.on('uncaughtException', () => {})
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
+test.each([
+  ['without a handler', 'no-handler', '', 'unhandled runtime boom'],
+  [
+    'with an uncaughtException handler',
+    'uncaught-handler',
+    "process.on('uncaughtException', () => {})\n",
+    'handled by the worker',
+  ],
+  [
+    'with an exiting uncaughtException handler',
+    'exiting-handler',
+    "process.on('uncaughtException', () => process.exit(1))\n\n",
+    'handled by exiting',
+  ],
+  [
+    'with an unhandledRejection listener',
+    'rejection-listener',
+    "process.on('unhandledRejection', () => {})\n",
+    'cross-event boom',
+  ],
+])(
+  'a worker %s stops after an uncaught failure',
+  async (_name, fixture, extra, message) => {
+    const { marker, code } = aliveMarker(fixture, extra)
+    const syncFn = syncFnFor<(value: number) => number>(
+      `${fixture}.cjs`,
+      throwOnFirstCallWorker(message, code),
+    )
 
-`,
-    ),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('handled by the worker')
-  // the worker stops, so the next call gets the same failure
-  expect(failureOf(syncFn, 2)).toContain('handled by the worker')
-
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
-})
-
-test('a runtime failure is reported to later calls', () => {
-  const syncFn = syncFnFor<(value: number) => number>(
-    'unhandled-runtime-failure.cjs',
-    throwOnFirstCallWorker('unhandled runtime boom'),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('unhandled runtime boom')
-  // the worker stopped, so later calls get the same failure instead of waiting on it
-  expect(failureOf(syncFn, 2)).toContain('unhandled runtime boom')
-})
+    expect(failureOf(syncFn, 1)).toContain(message)
+    expect(failureOf(syncFn, 2)).toContain(message)
+    await expectWorkerStopped(marker)
+  },
+)
 
 test('a worker that exits while a call is in flight is reported', () => {
   const syncFn = syncFnFor<() => unknown>(
@@ -729,87 +747,28 @@ test('a worker that exits while a call is in flight is reported', () => {
   expect(failureOf(syncFn)).toContain('Worker exited with code 2')
 })
 
-test('a worker whose own handler exits stops on the failure', () => {
-  const syncFn = syncFnFor<(value: number) => number>(
-    'exits-in-its-own-handler.cjs',
-    throwOnFirstCallWorker(
-      'handled by exiting',
-      `process.on('uncaughtException', () => process.exit(1))\n\n`,
-    ),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('handled by exiting')
-  expect(failureOf(syncFn, 2)).toContain('handled by exiting')
-})
-
-test('a failure stops the worker instead of letting it keep running', async () => {
-  // the marker timer fires only if the worker's event loop is still alive, so the file is proof
-  // that the worker was stopped rather than merely written off by the caller
-  const marker = path.join(tmpdir, 'failure-keeps-running.marker')
-  const syncFn = syncFnFor<(value: number) => number>(
-    'failure-keeps-running.cjs',
-    throwOnFirstCallWorker(
-      'runtime boom',
-      `const fs = require('node:fs')
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-
-`,
-    ),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('runtime boom')
-
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
-})
-
-test('an uncaught exception stops the worker alongside another event listener', async () => {
-  const marker = path.join(tmpdir, 'rejection-listener-only.marker')
-  const syncFn = syncFnFor<(value: number) => number>(
-    'rejection-listener-only.cjs',
-    throwOnFirstCallWorker(
-      'cross-event boom',
-      `const fs = require('node:fs')
-process.on('unhandledRejection', () => {})
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-
-`,
-    ),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('cross-event boom')
-  expect(failureOf(syncFn, 2)).toContain('cross-event boom')
-
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
-})
-
 test('a worker that fails while no call is waiting stops itself', async () => {
-  const marker = path.join(tmpdir, 'idle-fatal.marker')
+  const { marker, code } = aliveMarker('idle-fatal')
   const syncFn = syncFnFor<() => unknown>(
     'idle-fatal.cjs',
-    cjsWorker(`const fs = require('node:fs')
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-setTimeout(() => {
+    cjsWorker(`${code}setTimeout(() => {
   throw new Error('idle fatal boom')
 }, 20)
 ${identityWorker}`),
   )
 
   // no caller is waiting to consume the report, so only the worker can stop itself
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
+  await expectWorkerStopped(marker)
 
   // the report was queued anyway, so the next caller still receives it
   expect(failureOf(syncFn)).toContain('idle fatal boom')
 })
 
 test('a reason that cannot be stringified still delivers a message', async () => {
-  const marker = path.join(tmpdir, 'unstringifiable.marker')
+  const { marker, code } = aliveMarker('unstringifiable')
   const syncFn = syncFnFor<() => unknown>(
     'unstringifiable.cjs',
-    cjsWorker(`const fs = require('node:fs')
-const boom = {
+    cjsWorker(`${code}const boom = {
   // an enumerable function defeats cloning of both explicit payloads
   fn: () => {},
   get message() {
@@ -820,7 +779,6 @@ const boom = {
     throw new Error('no string')
   },
 }
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
 
 runAsWorker(
   () =>
@@ -837,20 +795,18 @@ runAsWorker(
   // worker did reach `runAsWorker`, so it failed while serving, not while loading
   expect(failureOf(syncFn)).toBe('Worker failed')
 
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
+  await expectWorkerStopped(marker)
 })
 
 test('an unhandled rejection stops the worker even with a handler', async () => {
-  const marker = path.join(tmpdir, 'rejection-handler-keeps-running.marker')
+  const { marker, code } = aliveMarker(
+    'rejection-handled',
+    "process.on('uncaughtException', () => {})\n",
+  )
   const syncFn = syncFnFor<(value: number) => number>(
     'rejection-handled.cjs',
     cjsWorker(
-      `const fs = require('node:fs')
-process.on('uncaughtException', () => {})
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-
-runAsWorker(
+      `${code}runAsWorker(
   value =>
     new Promise(resolve => {
       if (value === 1) {
@@ -865,8 +821,7 @@ runAsWorker(
   expect(failureOf(syncFn, 1)).toContain('handled rejection')
   expect(failureOf(syncFn, 2)).toContain('handled rejection')
 
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
+  await expectWorkerStopped(marker)
 })
 
 test('an error getter that exits while reporting still wakes the caller', () => {
