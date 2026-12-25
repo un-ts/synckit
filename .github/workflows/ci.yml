@@ -2,14 +2,8 @@ name: CI
 
 on:
   push:
-    # `changesets/action` v2 pushes through the GitHub API, which first creates a transient
-    # `changesets-ghcommit-temp/<branch>` ref; CI on that ref only produces runs that cancel each
-    # other and cancelled checks attached to the real commit
-    branches-ignore:
-      - 'changesets-ghcommit-temp/**'
-    # a push filter that only sets `branches-ignore` also stops running for tags
-    tags:
-      - '**'
+    branches:
+      - main
   pull_request: {}
 
 concurrency:
@@ -42,7 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js ${{ matrix.node }}
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: yarn
@@ -103,7 +97,7 @@ jobs:
         run: yarn benchmark
 
       - name: Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
 
