@@ -23,7 +23,7 @@ import {
   getLastFlagName,
 } from '../shared.cjs'
 
-import { compareNodeVersion, hasFlag } from './common.js'
+import { compareNodeVersion } from './common.js'
 import {
   DEFAULT_EXEC_ARGV,
   DEFAULT_GLOBAL_SHIMS,
@@ -394,12 +394,6 @@ export const setupTsRunner = (
     const stripTypesIndex = execArgv.lastIndexOf(STRIP_TYPES_FLAG)
     const transformTypesIndex = execArgv.lastIndexOf(TRANSFORM_TYPES_FLAG)
     const noStripTypesIndex = execArgv.lastIndexOf(NO_STRIP_TYPES_FLAG)
-    const inheritedTypeFlag = getLastFlagName(
-      TYPE_STRIPPING_FLAGS,
-      NODE_OPTIONS,
-    )
-    const hasInheritedTypeFlag =
-      inheritedTypeFlag != null && inheritedTypeFlag !== NO_STRIP_TYPES_FLAG
 
     const execArgvNoStripTypes =
       noStripTypesIndex > Math.max(stripTypesIndex, transformTypesIndex)
@@ -439,11 +433,17 @@ export const setupTsRunner = (
         }
 
         // The worker inherits `NODE_OPTIONS`, but not the parent's CLI flags.
+        const inheritedTypeFlag = getLastFlagName(
+          TYPE_STRIPPING_FLAGS,
+          NODE_OPTIONS,
+        )
+
         if (
           stripTypesIndex === -1 &&
           transformTypesIndex === -1 &&
-          !hasInheritedTypeFlag &&
-          (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAG))
+          inheritedTypeFlag !== STRIP_TYPES_FLAG &&
+          inheritedTypeFlag !== TRANSFORM_TYPES_FLAG &&
+          (!STRIP_TYPES_BY_DEFAULT || inheritedTypeFlag === NO_STRIP_TYPES_FLAG)
         ) {
           execArgv = [
             STRIP_TYPES_BY_DEFAULT ||
