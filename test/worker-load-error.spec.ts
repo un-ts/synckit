@@ -680,18 +680,26 @@ setTimeout(() => {
   expect(failureOf(syncFn)).toContain('boom while a call is in flight')
 })
 
-test('a worker handler does not keep a worker after a failure', () => {
+test('a worker handler does not keep a worker after a failure', async () => {
+  const marker = path.join(tmpdir, 'own-handler-keeps-running.marker')
   const syncFn = syncFnFor<(value: number) => number>(
     'own-handler.cjs',
     throwOnFirstCallWorker(
       'handled by the worker',
-      `process.on('uncaughtException', () => {})\n\n`,
+      `const fs = require('node:fs')
+process.on('uncaughtException', () => {})
+setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
+
+`,
     ),
   )
 
   expect(failureOf(syncFn, 1)).toContain('handled by the worker')
   // the worker stops, so the next call gets the same failure
   expect(failureOf(syncFn, 2)).toContain('handled by the worker')
+
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  expect(fs.existsSync(marker)).toBe(false)
 })
 
 test('a runtime failure is reported to later calls', () => {
@@ -833,11 +841,14 @@ runAsWorker(
   expect(fs.existsSync(marker)).toBe(false)
 })
 
-test('an unhandled rejection stops the worker even with a handler', () => {
+test('an unhandled rejection stops the worker even with a handler', async () => {
+  const marker = path.join(tmpdir, 'rejection-handler-keeps-running.marker')
   const syncFn = syncFnFor<(value: number) => number>(
     'rejection-handled.cjs',
     cjsWorker(
-      `process.on('uncaughtException', () => {})
+      `const fs = require('node:fs')
+process.on('uncaughtException', () => {})
+setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
 
 runAsWorker(
   value =>
@@ -853,6 +864,27 @@ runAsWorker(
 
   expect(failureOf(syncFn, 1)).toContain('handled rejection')
   expect(failureOf(syncFn, 2)).toContain('handled rejection')
+
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  expect(fs.existsSync(marker)).toBe(false)
+})
+
+test('an error getter that exits while reporting still wakes the caller', () => {
+  const syncFn = syncFnFor<() => unknown>(
+    'getter-exits.cjs',
+    cjsWorker(
+      `runAsWorker(() => new Promise(resolve => setTimeout(() => resolve('late'), 300)))
+setTimeout(() => {
+  throw {
+    get trap() {
+      process.exit(2)
+    },
+  }
+}, 20)`,
+    ),
+  )
+
+  expect(failureOf(syncFn)).toContain('Worker exited with code 2')
 })
 
 test('options inherited from Object.prototype do not reach the worker', () => {

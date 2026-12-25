@@ -67,9 +67,11 @@ const installWorkerLoadGuard = data => {
 
   armed.add(sharedBufferView)
 
-  // set while this worker is stopping itself after a failure report, so the `exit` handler below
-  // does not turn that one failure into a second message and a second notification
-  let exiting = false
+  // `reporting` suppresses a duplicate failure report while serialization and delivery are in
+  // progress; `reported` suppresses the exit fallback only after a report was delivered. Keeping
+  // them separate lets the exit handler report when a getter exits the process during serialization.
+  let reporting = false
+  let reported = false
 
   /**
    * Reports a failure to the main thread and wakes whoever waits for it.
@@ -120,12 +122,27 @@ const installWorkerLoadGuard = data => {
   /**
    * @param {unknown} error
    */
-  const guard = error => {
-    if (exiting) {
+  const reportOnce = error => {
+    if (reported) {
       return
     }
-    exiting = true
-    report(error)
+    reporting = true
+    try {
+      report(error)
+      reported = true
+    } finally {
+      reporting = false
+    }
+  }
+
+  /**
+   * @param {unknown} error
+   */
+  const guard = error => {
+    if (reporting || reported) {
+      return
+    }
+    reportOnce(error)
     // a failure leaves nothing to serve; stop the worker here as well
     // eslint-disable-next-line n/no-process-exit -- a failure leaves nothing to serve
     process.exit(1)
@@ -148,12 +165,7 @@ const installWorkerLoadGuard = data => {
   // own, or a clean shutdown — it cannot answer another call. This is the last chance to say so,
   // unless the exit is the failure just reported above.
   process.on('exit', code => {
-    if (exiting) {
-      return
-    }
-
-    exiting = true
-    report(new Error(`Worker exited with code ${code}`))
+    reportOnce(new Error(`Worker exited with code ${code}`))
   })
 }
 
