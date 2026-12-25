@@ -22,7 +22,7 @@ import {
   getFlagValues,
 } from '../shared.cjs'
 
-import { compareNodeVersion } from './common.js'
+import { compareNodeVersion, hasFlag } from './common.js'
 import {
   DEFAULT_EXEC_ARGV,
   DEFAULT_GLOBAL_SHIMS,
@@ -427,15 +427,18 @@ export const setupTsRunner = (
         }
 
         if (
-          !STRIP_TYPES_BY_DEFAULT &&
           !execArgv.includes(STRIP_TYPES_FLAG) &&
-          !execArgv.includes(TRANSFORM_TYPES_FLAG)
+          !execArgv.includes(TRANSFORM_TYPES_FLAG) &&
+          !NODE_OPTIONS.includes(STRIP_TYPES_FLAG) &&
+          !NODE_OPTIONS.includes(TRANSFORM_TYPES_FLAG) &&
+          (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAG))
         ) {
           execArgv = [
-            // >=
-            compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0
-              ? TRANSFORM_TYPES_FLAG
-              : STRIP_TYPES_FLAG,
+            STRIP_TYPES_BY_DEFAULT ||
+            // <
+            compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) < 0
+              ? STRIP_TYPES_FLAG
+              : TRANSFORM_TYPES_FLAG,
             ...execArgv,
           ]
         }
