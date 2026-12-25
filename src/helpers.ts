@@ -20,6 +20,7 @@ import {
   getEnv,
   getFlag,
   getFlagValues,
+  getLastFlagName,
 } from '../shared.cjs'
 
 import { compareNodeVersion, hasFlag } from './common.js'
@@ -96,6 +97,12 @@ const isPkgAvailableFrom = (pkg: string, base: string) => {
 
 // `--conditions` accumulates, so every occurrence counts, and `-C` is its short form
 const CONDITIONS_FLAGS = new Set(['--conditions', '-C'])
+
+const TYPE_STRIPPING_FLAGS = new Set([
+  STRIP_TYPES_FLAG,
+  TRANSFORM_TYPES_FLAG,
+  NO_STRIP_TYPES_FLAG,
+])
 
 /**
  * Whether `require(esm)` — and with it the `module-sync` condition — is on by default for this
@@ -387,16 +394,12 @@ export const setupTsRunner = (
     const stripTypesIndex = execArgv.indexOf(STRIP_TYPES_FLAG)
     const transformTypesIndex = execArgv.indexOf(TRANSFORM_TYPES_FLAG)
     const noStripTypesIndex = execArgv.indexOf(NO_STRIP_TYPES_FLAG)
-    const nodeOptions = NODE_OPTIONS.map(option => {
-      const separator = option.indexOf('=')
-      return separator === -1 ? option : option.slice(0, separator)
-    })
-    const nodeOptionsTypeFlagIndex = Math.max(
-      nodeOptions.lastIndexOf(STRIP_TYPES_FLAG),
-      nodeOptions.lastIndexOf(TRANSFORM_TYPES_FLAG),
+    const inheritedTypeFlag = getLastFlagName(
+      TYPE_STRIPPING_FLAGS,
+      NODE_OPTIONS,
     )
     const hasInheritedTypeFlag =
-      nodeOptionsTypeFlagIndex > nodeOptions.lastIndexOf(NO_STRIP_TYPES_FLAG)
+      inheritedTypeFlag != null && inheritedTypeFlag !== NO_STRIP_TYPES_FLAG
 
     const execArgvNoStripTypes =
       noStripTypesIndex > stripTypesIndex ||

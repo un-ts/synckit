@@ -49,6 +49,16 @@ export declare const getFlagValues: (
 ) => string[]
 
 /**
+ * The name of the last matching flag in `args`.
+ *
+ * @internal
+ */
+export declare const getLastFlagName: (
+  flag: Set<string> | string,
+  args: string[],
+) => string | undefined
+
+/**
  * The running Node version.
  *
  * @internal
