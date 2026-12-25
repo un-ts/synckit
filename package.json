@@ -64,7 +64,6 @@
     "version": "changeset version && yarn --no-immutable"
   },
   "dependencies": {
-    "@dual-bundle/import-meta-resolve": "^4.2.1",
     "@pkgr/core": "^0.3.6"
   },
   "devDependencies": {
@@ -90,7 +89,6 @@
     "jest": "^30.0.0",
     "make-synchronized": "^0.8.0",
     "nano-staged": "^1.0.2",
-    "node-fetch-native": "^1.6.7",
     "node-gyp": "^13.0.0",
     "prettier": "^3.8.3",
     "simple-git-hooks": "^2.13.1",

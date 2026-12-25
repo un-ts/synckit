@@ -2369,13 +2369,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dual-bundle/import-meta-resolve@npm:^4.2.1":
-  version: 4.2.1
-  resolution: "@dual-bundle/import-meta-resolve@npm:4.2.1"
-  checksum: 10c0/8f1e572c14c4d20ea35734635085213abd13bd440c251309cf8ae5ed1082f6759cefa1c2c52a631f76859c57e26062f78a8cee4acc239c0edc87cd316a5d3b5b
-  languageName: node
-  linkType: hard
-
 "@emnapi/core@npm:2.0.0-beta.3":
   version: 2.0.0-beta.3
   resolution: "@emnapi/core@npm:2.0.0-beta.3"
@@ -10807,13 +10800,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-fetch-native@npm:^1.6.7":
-  version: 1.6.7
-  resolution: "node-fetch-native@npm:1.6.7"
-  checksum: 10c0/8b748300fb053d21ca4d3db9c3ff52593d5e8f8a2d9fe90cbfad159676e324b954fdaefab46aeca007b5b9edab3d150021c4846444e4e8ab1f4e44cd3807be87
-  languageName: node
-  linkType: hard
-
 "node-gyp@npm:^13.0.0, node-gyp@npm:latest":
   version: 13.2.0
   resolution: "node-gyp@npm:13.2.0"
@@ -13313,7 +13299,6 @@ __metadata:
     "@changesets/changelog-github": "npm:^1.0.0"
     "@changesets/cli": "npm:^3.0.0"
     "@commitlint/cli": "npm:^21.0.2"
-    "@dual-bundle/import-meta-resolve": "npm:^4.2.1"
     "@oxc-node/core": "npm:^0.1.0"
     "@pkgr/core": "npm:^0.3.6"
     "@swc-node/register": "npm:^1.11.1"
@@ -13333,7 +13318,6 @@ __metadata:
     jest: "npm:^30.0.0"
     make-synchronized: "npm:^0.8.0"
     nano-staged: "npm:^1.0.2"
-    node-fetch-native: "npm:^1.6.7"
     node-gyp: "npm:^13.0.0"
     prettier: "npm:^3.8.3"
     simple-git-hooks: "npm:^2.13.1"

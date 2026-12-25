@@ -20,7 +20,6 @@ Perform async work synchronously in Node.js/Bun using `worker_threads` with firs
 - [Usage](#usage)
   - [Install](#install)
   - [API](#api)
-  - [Types](#types)
   - [Options](#options)
   - [Envs](#envs)
   - [TypeScript](#typescript)
@@ -79,58 +78,18 @@ runAsWorker(async (...args) => {
 
 You must make sure, the `result` is serializable by [`Structured Clone Algorithm`](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm)
 
-### Types
-
-````ts
-export interface GlobalShim {
-  moduleName: string
-  /** `undefined` means side effect only */
-  globalName?: string
-  /**
-   * 1. `undefined` or empty string means `default`, for example:
-   *
-   * ```js
-   * import globalName from 'module-name'
-   * ```
-   *
-   * 2. `null` means namespaced, for example:
-   *
-   * ```js
-   * import * as globalName from 'module-name'
-   * ```
-   */
-  named?: string | null
-  /**
-   * If not `false`, the shim will only be applied when the original
-   * `globalName` unavailable, for example you may only want polyfill
-   * `globalThis.fetch` when it's unavailable natively:
-   *
-   * ```js
-   * import { fetch } from 'node-fetch-native'
-   *
-   * if (!globalThis.fetch) {
-   *   globalThis.fetch = fetch
-   * }
-   * ```
-   */
-  conditional?: boolean
-}
-````
-
 ### Options
 
 1. `execArgv` same as env `SYNCKIT_EXEC_ARGV`
-2. `globalShims`: Similar like env `SYNCKIT_GLOBAL_SHIMS` but much more flexible which can be a `GlobalShim` `Array`, see `GlobalShim`'s [definition](#types) for more details
-3. `timeout` same as env `SYNCKIT_TIMEOUT`
-4. `transferList`: Please refer Node.js [`worker_threads`](https://nodejs.org/api/worker_threads.html#:~:text=Default%3A%20true.-,transferList,-%3CObject%5B%5D%3E%20If) documentation
-5. `tsRunner` same as env `SYNCKIT_TS_RUNNER`
+2. `timeout` same as env `SYNCKIT_TIMEOUT`
+3. `transferList`: Please refer Node.js [`worker_threads`](https://nodejs.org/api/worker_threads.html#:~:text=Default%3A%20true.-,transferList,-%3CObject%5B%5D%3E%20If) documentation
+4. `tsRunner` same as env `SYNCKIT_TS_RUNNER`
 
 ### Envs
 
 1. `SYNCKIT_EXEC_ARGV`: List of node CLI options passed to the worker, split with comma `,`. (default as `[]`), see also [`node` docs](https://nodejs.org/api/worker_threads.html)
-2. `SYNCKIT_GLOBAL_SHIMS`: Whether to enable the default `DEFAULT_GLOBAL_SHIMS_PRESET` as `globalShims`
-3. `SYNCKIT_TIMEOUT`: `timeout` for performing the async job (no default)
-4. `SYNCKIT_TS_RUNNER`: Which TypeScript runner to be used, it could be very useful for development, could be `'node' | 'ts-node' | 'esbuild-register' | 'esbuild-runner' | 'oxc' | 'swc' | 'tsx'`, `node` or `ts-node` will be used by default accordingly, make sure you have installed them already
+2. `SYNCKIT_TIMEOUT`: `timeout` for performing the async job (no default)
+3. `SYNCKIT_TS_RUNNER`: Which TypeScript runner to be used, it could be very useful for development, could be `'node' | 'ts-node' | 'esbuild-register' | 'esbuild-runner' | 'oxc' | 'swc' | 'tsx'`, `node` or `ts-node` will be used by default accordingly, make sure you have installed them already
 
 ### TypeScript
 

@@ -36,7 +36,6 @@ import {
   compareNodeVersion,
   dataUrl,
   extractProperties,
-  generateGlobals,
   hasImportFlag,
   hasLoaderFlag,
   hasRequireFlag,
@@ -309,7 +308,6 @@ describe('helpers', () => {
 
       expect(result.ext).toBe('.cjs')
       expect(result.isTs).toBe(false)
-      expect(result.jsUseEsm).toBe(false)
       expect(result.tsUseEsm).toBe(false)
       expect(result.workerPath).toBe(workerCjsPath)
     })
@@ -803,10 +801,6 @@ process.stdout.write(String(fn(1, 0)))`,
       // arming again is a no-op
       installWorkerLoadGuard({ workerPort: port, sharedBufferView: view })
       expect(listeners()).toBe(before + 1)
-    })
-
-    test('generateGlobals returns nothing without shims', () => {
-      expect(generateGlobals(workerCjsPath, [])).toBe('')
     })
   })
 })

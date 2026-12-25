@@ -34,44 +34,6 @@ test(
 )
 
 test(
-  'yarn-pnp global shims',
-  async () => {
-    // the shim specifier is resolved through `pnpapi` with the worker as the issuer, so the PnP map
-    // has to resolve it there rather than the loader falling back to the working directory
-    const result = await exec('yarn', ['node', 'shim.js'], {
-      nodeOptions: {
-        cwd: yarnPnpDir,
-        env: {
-          FORCE_COLOR: '0',
-        },
-      },
-    })
-
-    expect(result.stdout.trim()).toBe('shimmed: object')
-  },
-  FIXTURE_TIMEOUT,
-)
-
-test(
-  'yarn-pnp global shims (CommonJS)',
-  async () => {
-    // the CommonJS path needs no PnP-specific resolution: the runtime patches the resolver in both
-    // threads, so the `createRequire(workerPath)` the check and the prelude use consults the PnP map
-    const result = await exec('yarn', ['node', 'shim-cjs.cjs'], {
-      nodeOptions: {
-        cwd: yarnPnpDir,
-        env: {
-          FORCE_COLOR: '0',
-        },
-      },
-    })
-
-    expect(result.stdout.trim()).toBe('shimmed-cjs: object')
-  },
-  FIXTURE_TIMEOUT,
-)
-
-test(
   'yarn-pnp from a packed archive, where the guard lives inside a zip',
   async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'synckit-pnp-packed-'))
