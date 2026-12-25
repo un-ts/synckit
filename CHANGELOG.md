@@ -1,5 +1,23 @@
 # synckit
 
+## 0.12.5
+
+### Patch Changes
+
+- [#290](https://github.com/un-ts/synckit/pull/290) [`a8b260d`](https://github.com/un-ts/synckit/commit/a8b260d207372cd4ca16f585131136dd2b755ea3) Thanks [@andreww2012](https://github.com/andreww2012)! - `.ts` workers no longer get `--experimental-transform-types` on Node `>=22.18 <23`, where type stripping is on by default (like on Node `>=23.6`). `synckit` also no longer adds a type flag when `execArgv` already includes `--experimental-strip-types` or `--experimental-transform-types`, so passing `--experimental-strip-types` on older Node versions keeps strip-only mode instead of adding the transform flag.
+
+  **Potential breaking change:** workers that use enums or other TypeScript features that type stripping doesn't support now need `--experimental-transform-types` in `execArgv`. Feedback welcome.
+
+- [#302](https://github.com/un-ts/synckit/pull/302) [`7c8c6aa`](https://github.com/un-ts/synckit/commit/7c8c6aa946e0be7afa8458449d50d31870297ae5) Thanks [@JounQin](https://github.com/JounQin)! - **Potential breaking change:** Remove the `globalShims` option, the `SYNCKIT_GLOBAL_SHIMS` environment variable, and the `GlobalShim` type. Use Node.js native `--require` or `--import` preloads instead. For TypeScript workers that rely on synckit's automatic runner registration, put the shim and the runner's preload flag in `execArgv` to keep preloads worker-local, or set the shim in `NODE_OPTIONS` (which also applies to the host and other inheriting workers).
+
+- [#300](https://github.com/un-ts/synckit/pull/300) [`73daca4`](https://github.com/un-ts/synckit/commit/73daca498d2219491b206e4bc0de423a5e7aa512) Thanks [@JounQin](https://github.com/JounQin)! - Drop the dedicated handling for nested synckit workers, which is not a supported usage. Workers still get the load guard, PnP preloads, and the runtime fallback.
+
+- [#301](https://github.com/un-ts/synckit/pull/301) [`9758281`](https://github.com/un-ts/synckit/commit/9758281850c1fabb99ef965df9c612e0edfc5763) Thanks [@JounQin](https://github.com/JounQin)! - Stop a worker when it hits an uncaught exception or unhandled rejection instead of trying to keep it serving, so later calls never wait on a worker that can no longer be trusted.
+
+- [#294](https://github.com/un-ts/synckit/pull/294) [`aa95529`](https://github.com/un-ts/synckit/commit/aa955291da44c7c1f8b0cf93a5012e9d8621c36a) Thanks [@JounQin](https://github.com/JounQin)! - Preserve type stripping in workers when `NODE_OPTIONS` disables it but the parent process enables it via a CLI flag, and respect type flags inherited from `NODE_OPTIONS` instead of overriding them.
+
+  Also treat an unset `SYNCKIT_EXEC_ARGV` as an empty list instead of passing an empty argument to the worker.
+
 ## 0.12.4
 
 ### Patch Changes
