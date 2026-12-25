@@ -254,42 +254,6 @@ test('a worker starts when NODE_OPTIONS holds an option it rejects', () => {
   }
 })
 
-test('a guard path that is another flag value does not count as preloaded', () => {
-  // The guard path can appear as another flag's value while another preload leads. Either way the
-  // guard still has to lead the worker's own `NODE_OPTIONS`
-  const otherPreload = writeWorker('conditions-other-preload.cjs', '')
-  const worker = writeWorker(
-    'conditions-value.cjs',
-    `const { runAsWorker } = require(${JSON.stringify(workerLibPath)})
-runAsWorker(() => process.env.NODE_OPTIONS || '')`,
-  )
-  const probe = writeWorker(
-    'conditions-probe.cjs',
-    `const { createSyncFn } = require(${JSON.stringify(workerLibPath)})
-try {
-  process.stdout.write(String(createSyncFn(${JSON.stringify(worker)}, ${TIMEOUT})()))
-} catch (error) {
-  process.stdout.write('threw: ' + String(error && error.message))
-}`,
-  )
-
-  const output = execFileSync(process.execPath, [probe], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      NODE_OPTIONS: `${REQUIRE_ABBR_FLAG} ${JSON.stringify(otherPreload)} --conditions ${JSON.stringify(workerPreloadPath)}`,
-    },
-  })
-
-  expect(
-    output.startsWith(
-      `${REQUIRE_ABBR_FLAG} ${JSON.stringify(workerPreloadPath)}`,
-    ),
-  ).toBe(true)
-  // and the other preload survives, after the guard
-  expect(output).toContain(JSON.stringify(otherPreload))
-})
-
 test('a message delivered after its notification still wakes the caller', () => {
   // the state the measured race produces, made deterministic: the notification is bumped at worker
   // startup, and the message it announces is posted 300ms later with no notification of its own —
@@ -666,9 +630,8 @@ test('the paired strict-mode report is not delivered twice', () => {
 })
 
 test('another preload first in NODE_OPTIONS does not hide the guard', () => {
-  // a leading `-r` of someone else's must be looked past rather than counted as the guard, and the
-  // guard's path sitting in the same `NODE_OPTIONS` as a `--conditions` value must not satisfy the
-  // check either. What it controls is the prepend, so that is what this asserts
+  // the guard path can appear as another flag's value while another preload leads, and the guard
+  // still has to lead the worker's own `NODE_OPTIONS` ahead of the inherited preload
   const otherPreload = writeWorker('other-preload.cjs', '')
   const worker = writeWorker(
     'other-preload-worker.cjs',
