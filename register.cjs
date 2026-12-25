@@ -9,8 +9,8 @@
  * hears from it, including one that only surfaces after a top-level `await` — nothing would
  * ever tell the main thread: it is blocked in `Atomics.wait()` and cannot process the worker's
  * `error` event. This file reports each such failure through the transferred port instead:
- * it carries the error and bumps the notification byte in this worker's slice of the shared
- * buffer (`shared.cjs`) to wake the wait. The failure guard disarms itself while it reports and
+ * it carries the error and bumps the notification byte in this worker's buffer (`shared.cjs`) to
+ * wake the wait. The failure guard disarms itself while it reports and
  * arms again after a failure that leaves the worker serving, so a worker that keeps going keeps
  * reporting; the exit report below stays armed, because a worker that ends can never serve
  * another call.
@@ -33,8 +33,8 @@ const {
   getFlag,
 } = require('./shared.cjs')
 
-// Both are keyed by the worker's slice: one slice is one worker, and one guard must be armed even
-// when the preload and the worker module's own import of synckit both reach this file.
+// Both are keyed by the worker's buffer view: one view is one worker, and one guard must be armed
+// even when the preload and the worker module's own import of synckit both reach this file.
 /** @type {WeakSet<Int32Array>} */
 const armed = new WeakSet()
 /** @type {WeakSet<Int32Array>} */
@@ -44,7 +44,7 @@ const registered = new WeakSet()
  * The part of synckit's worker data the guard needs.
  *
  * @typedef {object} WorkerLoadGuardData
- * @property {Int32Array} [sharedBufferView] This worker's slice of the shared buffer.
+ * @property {Int32Array} [sharedBufferView] This worker's notification buffer.
  * @property {import('node:worker_threads').MessagePort} [workerPort] The port a failure is reported on.
  */
 
