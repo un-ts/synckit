@@ -159,27 +159,6 @@ test('a falsy thrown load failure is surfaced as it is', () => {
   expect(caught).toBeUndefined()
 })
 
-test('worker paths containing a quote are not broken by source generation', () => {
-  // a global shim forces the generated bootstrap, which embeds the worker path in source: the eval
-  // entry for CommonJS, the data URL for ESM. Without it the path is passed as a URL and nothing
-  // is generated, so the quote never reaches a parser
-  const globalShims = [{ moduleName: 'node:perf_hooks' }]
-
-  const fromCjs = syncFnFor<(value: number) => number>(
-    "worker-quote'.cjs",
-    cjsWorker(identityWorker),
-    { globalShims },
-  )
-  expect(fromCjs(1)).toBe(1)
-
-  const fromEsm = syncFnFor<(value: number) => number>(
-    "worker-quote'.mjs",
-    esmWorker(identityWorker),
-    { globalShims },
-  )
-  expect(fromEsm(2)).toBe(2)
-})
-
 // ESM workers keep a real module file as their entry, so `--input-type` does not apply to
 // them (Node rejects it for file input, as it did before this change). The CommonJS
 // bootstrap is parsed the same either way, which is what this covers.
@@ -586,42 +565,6 @@ try {
   expect(output).toContain(JSON.stringify(otherPreload))
 })
 
-test('a failing global shim throws instead of hanging', () => {
-  const esmShim = writeWorker('boom-shim.mjs', `throw new Error('BOOM_ESM')\n`)
-  const esmSyncFn = syncFnFor<(value: number) => number>(
-    'with-esm-shim.mjs',
-    esmWorker(identityWorker),
-    { globalShims: [{ moduleName: esmShim }] },
-  )
-  expect(failureOf(esmSyncFn, 1)).toContain('BOOM_ESM')
-
-  const cjsShim = writeWorker('boom-shim.cjs', `throw new Error('BOOM_CJS')\n`)
-  const cjsSyncFn = syncFnFor<(value: number) => number>(
-    'with-cjs-shim.cjs',
-    cjsWorker(identityWorker),
-    { globalShims: [{ moduleName: cjsShim }] },
-  )
-  expect(failureOf(cjsSyncFn, 1)).toContain('BOOM_CJS')
-})
-
-test('global shims still apply', () => {
-  const syncFn = syncFnFor<() => string>(
-    'uses-global-shim.mjs',
-    esmWorker(`runAsWorker(() => typeof globalThis.performance)`),
-    {
-      globalShims: [
-        {
-          moduleName: 'node:perf_hooks',
-          globalName: 'performance',
-          named: 'performance',
-        },
-      ],
-    },
-  )
-
-  expect(syncFn()).toBe('object')
-})
-
 test('a worker load failure does not consume another worker notification', () => {
   const failing = syncFnFor<() => unknown>(
     'failing-worker.cjs',
@@ -909,7 +852,6 @@ process.stdout.write(JSON.stringify({ result, polluted: fs.existsSync(${JSON.str
   for (const name of [
     'NODE_OPTIONS',
     'SYNCKIT_EXEC_ARGV',
-    'SYNCKIT_GLOBAL_SHIMS',
     'SYNCKIT_TIMEOUT',
     'SYNCKIT_TS_RUNNER',
   ]) {

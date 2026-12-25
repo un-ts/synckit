@@ -1,7 +1,7 @@
 import { getEnv } from '../shared.cjs'
 
 import { compareNodeVersion, hasFlag } from './common.js'
-import type { GlobalShim, ValueOf } from './types.js'
+import type { ValueOf } from './types.js'
 
 export const TsRunner = {
   // https://nodejs.org/docs/latest/api/typescript.html#type-stripping
@@ -25,7 +25,6 @@ export const TsRunner = {
 export type TsRunner = ValueOf<typeof TsRunner>
 
 const SYNCKIT_EXEC_ARGV = getEnv('SYNCKIT_EXEC_ARGV')
-const SYNCKIT_GLOBAL_SHIMS = getEnv('SYNCKIT_GLOBAL_SHIMS')
 const SYNCKIT_TIMEOUT = getEnv('SYNCKIT_TIMEOUT')
 const SYNCKIT_TS_RUNNER = getEnv('SYNCKIT_TS_RUNNER')
 
@@ -86,24 +85,6 @@ export const DEFAULT_EXEC_ARGV = SYNCKIT_EXEC_ARGV
   : []
 
 export const DEFAULT_TS_RUNNER = SYNCKIT_TS_RUNNER as TsRunner | undefined
-
-export const DEFAULT_GLOBAL_SHIMS = ['1', 'true'].includes(
-  SYNCKIT_GLOBAL_SHIMS!,
-)
-
-export const DEFAULT_GLOBAL_SHIMS_PRESET: GlobalShim[] = [
-  {
-    moduleName: 'node-fetch-native',
-    globalName: 'fetch',
-    // `require('node-fetch-native')` is the module namespace, not the function
-    named: 'fetch',
-  },
-  {
-    moduleName: 'node:perf_hooks',
-    globalName: 'performance',
-    named: 'performance',
-  },
-]
 
 // `NODE_OPTIONS` is read where the preload can reach it too, in `shared.cjs`
 export { NODE_OPTIONS } from '../shared.cjs'

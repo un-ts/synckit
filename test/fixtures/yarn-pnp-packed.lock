@@ -12,13 +12,6 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@dual-bundle/import-meta-resolve@npm:^4.2.1":
-  version: 4.2.1
-  resolution: "@dual-bundle/import-meta-resolve@npm:4.2.1"
-  checksum: 10c0/8f1e572c14c4d20ea35734635085213abd13bd440c251309cf8ae5ed1082f6759cefa1c2c52a631f76859c57e26062f78a8cee4acc239c0edc87cd316a5d3b5b
-  languageName: node
-  linkType: hard
-
 "@pkgr/core@npm:^0.3.6":
   version: 0.3.6
   resolution: "@pkgr/core@npm:0.3.6"
@@ -30,7 +23,6 @@ __metadata:
   version: 0.12.1
   resolution: "synckit@file:../synckit.tgz#../synckit.tgz::hash=508d71&locator=yarn-pnp%40workspace%3A."
   dependencies:
-    "@dual-bundle/import-meta-resolve": "npm:^4.2.1"
     "@pkgr/core": "npm:^0.3.6"
   checksum: 10c0/e7b9e2a4c55b81885a280468d99981912ed48523a8ece602dea76969bd370c689b6b78938f436c5fe3993dbbe36bf000f205b16f69632ec5061db224a8ed3564
   languageName: node
