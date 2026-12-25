@@ -305,9 +305,8 @@ export const hasLoaderFlag = (execArgv: string[]) =>
 /**
  * The PnP API's own path, or `undefined` when this process does not run under PnP.
  *
- * Both ends need it: `setupTsRunner` preloads the API ahead of the load guard, and
- * `startWorkerThread` recognizes the PnP-plus-guard prefix a nested worker can forward. Resolving it
- * once per call is cheap — the module cache answers — so it is shared rather than spelled twice.
+ * `setupTsRunner` preloads the API ahead of the load guard. Resolving it once per call is cheap —
+ * the module cache answers.
  */
 const resolvePnpApiPath = (): string | undefined => {
   /* istanbul ignore if -- https://github.com/facebook/jest/issues/5274 */
@@ -561,18 +560,17 @@ export const setupTsRunner = (
     if (isFile(pnpLoaderPath)) {
       const pnpLoaderUrl = pathToFileURL(pnpLoaderPath).href
       const pnpLoaderRealPath = fs.realpathSync(pnpLoaderPath)
-      // the loader Yarn pairs with the require, or one a nested worker forwarded, must not be added
-      // a second time: every extra pair chains another PnP loader into the worker's ESM resolution.
-      // File identity decides, so the same loader spelled as a symlink or a portable path matches,
-      // while another project's `.pnp.loader.mjs` — which names a different resolution map — does
-      // not stand in for this one
+      // the loader Yarn pairs with the require must not be added a second time: every extra pair
+      // chains another PnP loader into the worker's ESM resolution. File identity decides, so the
+      // same loader spelled as a symlink or a portable path matches, while another project's
+      // `.pnp.loader.mjs` — which names a different resolution map — does not stand in for this one
       const inheritedPnpLoader = getFlagValues(LOADER_FLAGS).some(value => {
         if (value === pnpLoaderUrl) {
           return true
         }
         try {
-          // `--experimental-loader` takes a URL, but Node also accepted a plain path, and a nested
-          // worker can forward one, so both spellings resolve to the file before being compared
+          // `--experimental-loader` takes a URL, but Node also accepted a plain path, so both
+          // spellings resolve to the file before being compared
           const loaderPath = value.startsWith('file:')
             ? fileURLToPath(value)
             : path.resolve(value)
@@ -786,7 +784,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   // Read own properties only: a polluted `Object.prototype` otherwise supplies options the
   // caller never passed. `execArgv` is the dangerous one, since it reaches the Worker
   // constructor and can preload arbitrary code (CWE-1321).
-  let {
+  const {
     execArgv = DEFAULT_EXEC_ARGV,
     timeout = DEFAULT_TIMEOUT,
     tsRunner = DEFAULT_TS_RUNNER,
@@ -795,25 +793,6 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   } = ownOptions(options)
 
   const { port1: mainPort, port2: workerPort } = new MessageChannel()
-
-  // A nested worker can forward the arguments this code added at the level above, guard pair
-  // included. That pair — and, under PnP, the PnP API require this code writes in front of it — is
-  // not a register the caller asked for, and `setupTsRunner` reads exactly that to decide whether to
-  // add a TypeScript runner, so it goes before the runner is selected. It only ever leads, because
-  // this code is what puts it there — the same positional tests the `inheritsGuard` check makes on
-  // `NODE_OPTIONS` — and it is added again after the selection, so it stays one pair per level
-  // instead of one per nesting level
-  const forwardedPnpApiPath = resolvePnpApiPath()
-  execArgv =
-    forwardedPnpApiPath !== undefined &&
-    execArgv[0] === REQUIRE_ABBR_FLAG &&
-    execArgv[1] === forwardedPnpApiPath
-      ? execArgv.slice(2)
-      : execArgv
-  execArgv =
-    execArgv[0] === REQUIRE_ABBR_FLAG && execArgv[1] === workerPreload
-      ? execArgv.slice(2)
-      : execArgv
 
   const {
     isTs,
@@ -910,35 +889,16 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
     transferList: [workerPort, ...transferList],
   }
 
-  // The guard counts as inherited only where it still leads: at the front, or immediately behind the
-  // PnP API require this code writes in front of it. A guard that merely appears later, after
-  // another preload, is not protective — that preload runs first, and a failure in it is reported by
-  // nothing — so the guard is added ahead of it instead. It relies on `NODE_OPTIONS` being fixed
-  // when the process starts, which is what makes the array parsed then the value the environment
-  // below follows
-  const guardLeads =
-    REQUIRE_FLAGS.has(NODE_OPTIONS[0]) && NODE_OPTIONS[1] === workerPreload
-  const pnpThenGuardLeads =
-    pnpApiPath !== undefined &&
-    REQUIRE_FLAGS.has(NODE_OPTIONS[0]) &&
-    NODE_OPTIONS[1] === pnpApiPath &&
-    REQUIRE_FLAGS.has(NODE_OPTIONS[2]) &&
-    NODE_OPTIONS[3] === workerPreload
-  const inheritsGuard = guardLeads || pnpThenGuardLeads
-
   // Under PnP the API require opens the worker's `NODE_OPTIONS`, and every other inherited preload
   // still comes after the guard
   const pnpPreload = pnpApiPath
     ? `${REQUIRE_ABBR_FLAG} ${JSON.stringify(pnpApiPath)} `
     : ''
 
-  // On that path the guard is put into `execArgv` as well. `NODE_OPTIONS` is what the check decided
-  // to trust, but a caller can clear the variable before creating a nested worker, and then nothing
-  // would preload the guard — the load failure it exists to report would go unreported instead. A
-  // duplicate preload is the worst case, which the module cache and the per-slice state absorb. The
-  // pair added at the level above was dropped before the runner selection, so this stays one per
-  // level. The PnP API still leads the guard here: on this path the API is not in `NODE_OPTIONS`,
-  // and the guard's own path is inside the project's archive until the API has patched resolution
+  // A runtime can reject an option inherited through `NODE_OPTIONS` once the environment is passed
+  // explicitly to a worker (see the fallback below); the retry keeps the same PnP-before-guard order
+  // in `execArgv`, since the guard's own path is inside the project's archive until the API has
+  // patched resolution
   const guardExecArgv = [
     ...(pnpApiPath ? [REQUIRE_ABBR_FLAG, pnpApiPath] : []),
     REQUIRE_ABBR_FLAG,
@@ -954,16 +914,13 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   try {
     worker = new Worker(workerEntry, {
       ...workerOptions,
-      env: inheritsGuard
-        ? undefined
-        : {
-            ...process.env,
-            NODE_OPTIONS: `${pnpPreload}${REQUIRE_ABBR_FLAG} ${JSON.stringify(workerPreload)}${
-              nodeOptionsEnv ? ` ${nodeOptionsEnv}` : ''
-            }`,
-          },
-      // the TypeScript runner's own `-r` entries stay; the guard is not one of them here
-      execArgv: inheritsGuard ? guardExecArgv : finalExecArgv,
+      env: {
+        ...process.env,
+        NODE_OPTIONS: `${pnpPreload}${REQUIRE_ABBR_FLAG} ${JSON.stringify(workerPreload)}${
+          nodeOptionsEnv ? ` ${nodeOptionsEnv}` : ''
+        }`,
+      },
+      execArgv: finalExecArgv,
     })
   } catch (error) {
     // A runtime refuses an option it inherited once the environment is passed explicitly to a worker

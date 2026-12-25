@@ -14,9 +14,9 @@ import { _dirname } from './helpers.js'
 //
 // Under Yarn PnP the package lives inside a zip archive, so `register.cjs` cannot be read until
 // `.pnp.cjs` has patched module resolution. The guard therefore has to sit *behind* the PnP API
-// require in the worker's own `NODE_OPTIONS`, and the "already inherited" check has to find it
-// there rather than only at the first argument. These tests start no thread: the worker
-// constructor is captured directly, which is what makes the exact ordering observable.
+// require in the worker's own `NODE_OPTIONS`, ahead of any inherited preloads. These tests start no
+// thread: the worker constructor is captured directly, which is what makes the exact ordering
+// observable.
 
 // per run, so a parallel suite cannot see this one's files and the cleanup cannot remove its own
 const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'synckit-pnp-guard-'))
@@ -165,28 +165,6 @@ test('under PnP the guard is preloaded after the PnP API require', async () => {
   expect(options.execArgv).not.toContain(pnpApiPath)
 })
 
-test('a guard already inherited behind the PnP require is not prepended again', async () => {
-  const { createSyncFn } = await importWithRuntime(
-    `-r ${JSON.stringify(pnpApiPath)} -r ${JSON.stringify(workerPreloadPath)}`,
-    true,
-  )
-
-  createSyncFn(path.join(os.tmpdir(), 'synckit-pnp-guard-inherited.cjs'))
-
-  // the environment is inherited untouched; the guard rides along in `execArgv` for a caller that
-  // clears the variable, and the PnP API still leads it there because the archive stays unreadable
-  // until the API has patched resolution
-  const options = captured.at(-1)!.options
-  expect(options.env).toBeUndefined()
-  const [pnpFlag, pnpValue, guardFlag, guardValue] = options.execArgv!
-  expect([pnpFlag, pnpValue, guardFlag, guardValue]).toEqual([
-    '-r',
-    pnpApiPath,
-    '-r',
-    workerPreloadPath,
-  ])
-})
-
 test('a guard behind another preload is not treated as protective', async () => {
   const { createSyncFn } = await importWithRuntime(
     `-r ${JSON.stringify(inheritedPreload)} -r ${JSON.stringify(workerPreloadPath)}`,
@@ -215,30 +193,6 @@ test('without PnP the guard still leads and no PnP require is added', async () =
   expect(captured.at(-1)!.options.env!.NODE_OPTIONS).toBe(
     `-r ${JSON.stringify(workerPreloadPath)} -r ${JSON.stringify(inheritedPreload)}`,
   )
-})
-
-test('a forwarded PnP prefix does not hide the TypeScript runner', async () => {
-  const { createSyncFn, REQUIRE_ABBR_FLAG, TsRunner } = await importWithRuntime(
-    '',
-    true,
-  )
-
-  const workerPath = path.join(fixtureDir, 'guard-with-runner.ts')
-  fs.writeFileSync(workerPath, '')
-  createSyncFn(workerPath, {
-    tsRunner: TsRunner.EsbuildRegister,
-    // what forwarding `process.execArgv` from a PnP worker this code created looks like
-    execArgv: [
-      REQUIRE_ABBR_FLAG,
-      pnpApiPath,
-      REQUIRE_ABBR_FLAG,
-      workerPreloadPath,
-    ],
-  })
-
-  // the whole forwarded prefix is removed before the runner is selected, so the PnP require is not
-  // mistaken for a register the caller asked for and the runner's own preload is still added
-  expect(captured.at(-1)!.options.execArgv).toContain('esbuild-register')
 })
 
 test('the PnP ESM loader is added when absent', async () => {

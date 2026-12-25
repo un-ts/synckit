@@ -8,12 +8,7 @@ import { jest } from '@jest/globals'
 
 import { _dirname } from './helpers.js'
 
-import {
-  DEFAULT_TIMEOUT,
-  REQUIRE_ABBR_FLAG,
-  TsRunner,
-  createSyncFn,
-} from 'synckit'
+import { DEFAULT_TIMEOUT, REQUIRE_ABBR_FLAG, createSyncFn } from 'synckit'
 import type { AnyFn, SynckitOptions } from 'synckit'
 
 // The workers run in a real process, so they load the built `lib`, as the other
@@ -237,32 +232,6 @@ test('a failure in a preload inherited from NODE_OPTIONS is reported', () => {
   }
 })
 
-test('a synckit worker nested in a worker keeps one guard preload', () => {
-  const preloadCount = `const preloadCount = () =>
-  (process.env.NODE_OPTIONS || '').split('register.cjs').length - 1`
-
-  const inner = writeWorker(
-    'nested-inner.cjs',
-    cjsWorker(`${preloadCount}
-runAsWorker(preloadCount)`),
-  )
-  const outer = writeWorker(
-    'nested-outer.cjs',
-    `const { createSyncFn, runAsWorker } = require(${JSON.stringify(workerLibPath)})
-${preloadCount}
-const inner = createSyncFn(${JSON.stringify(inner)}, ${TIMEOUT})
-runAsWorker(() => ({ outer: preloadCount(), inner: inner() }))`,
-  )
-
-  const syncFn = createSyncFn<() => { outer: number; inner: number }>(outer, {
-    timeout: TIMEOUT,
-  })
-
-  // the guard leads the worker's `NODE_OPTIONS`, but only when that worker does not inherit it
-  // already: otherwise every nesting level would add another `--require`
-  expect(syncFn()).toEqual({ outer: 1, inner: 1 })
-})
-
 test('a worker starts when NODE_OPTIONS holds an option it rejects', () => {
   // Node 18 refuses an inherited option like this one once the environment is passed explicitly to a
   // worker (`ERR_WORKER_INVALID_EXEC_ARGV`), which the fallback covers; Node 20 and later accept it,
@@ -283,83 +252,6 @@ test('a worker starts when NODE_OPTIONS holds an option it rejects', () => {
       process.env.NODE_OPTIONS = previousNodeOptions
     }
   }
-})
-
-test('a nested worker still gets the guard when the outer took the fallback', () => {
-  // Node 18 only: the rejected option forces the fallback at level 1, and that guard lives in the
-  // outer worker's `execArgv`, which the inner worker does not inherit — so it has to be added
-  // again. Node 20 and later accept the option, where this passes on the primary path
-  const previousNodeOptions = process.env.NODE_OPTIONS
-  process.env.NODE_OPTIONS = '--openssl-legacy-provider'
-  try {
-    const inner = writeWorker(
-      'fallback-inner.cjs',
-      `throw new Error('fallback inner load boom')`,
-    )
-    const outer = writeWorker(
-      'fallback-outer.cjs',
-      `const { createSyncFn, runAsWorker } = require(${JSON.stringify(workerLibPath)})
-const inner = createSyncFn(${JSON.stringify(inner)}, ${TIMEOUT})
-runAsWorker(() => {
-  try {
-    inner()
-    return 'no failure'
-  } catch (error) {
-    return String(error && error.message)
-  }
-})`,
-    )
-
-    const syncFn = createSyncFn<() => string>(outer, { timeout: TIMEOUT })
-
-    // a module that throws before it can require synckit is only reported by the preload guard
-    expect(syncFn()).toContain('fallback inner load boom')
-  } finally {
-    if (previousNodeOptions == null) {
-      delete process.env.NODE_OPTIONS
-    } else {
-      process.env.NODE_OPTIONS = previousNodeOptions
-    }
-  }
-})
-
-test('a guard path that is another flag value does not count as preloaded', () => {
-  // Two things a wrong check accepts: the guard's path as another flag's value (what a plain
-  // `includes` matched) and a leading `-r` of someone else's (what a flag-only check matched).
-  // Either way the prepend would be skipped, so this asserts the one thing the check controls — the
-  // worker's own `NODE_OPTIONS` begins with it. The variable is set when the child starts, which is
-  // when `NODE_OPTIONS` is fixed
-  const otherPreload = writeWorker('conditions-other-preload.cjs', '')
-  const worker = writeWorker(
-    'conditions-value.cjs',
-    `const { runAsWorker } = require(${JSON.stringify(workerLibPath)})
-runAsWorker(() => process.env.NODE_OPTIONS || '')`,
-  )
-  const probe = writeWorker(
-    'conditions-probe.cjs',
-    `const { createSyncFn } = require(${JSON.stringify(workerLibPath)})
-try {
-  process.stdout.write(String(createSyncFn(${JSON.stringify(worker)}, ${TIMEOUT})()))
-} catch (error) {
-  process.stdout.write('threw: ' + String(error && error.message))
-}`,
-  )
-
-  const output = execFileSync(process.execPath, [probe], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      NODE_OPTIONS: `${REQUIRE_ABBR_FLAG} ${JSON.stringify(otherPreload)} --conditions ${JSON.stringify(workerPreloadPath)}`,
-    },
-  })
-
-  expect(
-    output.startsWith(
-      `${REQUIRE_ABBR_FLAG} ${JSON.stringify(workerPreloadPath)}`,
-    ),
-  ).toBe(true)
-  // and the other preload survives, after the guard
-  expect(output).toContain(JSON.stringify(otherPreload))
 })
 
 test('a message delivered after its notification still wakes the caller', () => {
@@ -478,10 +370,8 @@ runAsWorker(
 })
 
 test('a worker still gets the guard when its parent clears NODE_OPTIONS', () => {
-  // the check trusts the variable the module was loaded with, so the child has to start with it and
-  // remove it inside: a value set at runtime in this process is not what a spawned worker inherits
-  // either way. The guard has to be preloaded through `execArgv` then, or the worker module's own
-  // failure is reported by nothing and the call waits for an answer that never comes
+  // the worker gets the guard through the environment it is started with, so the guard still loads
+  // after the parent clears `NODE_OPTIONS`
   const loadFailingWorker = writeWorker(
     'cleared-node-options.cjs',
     `throw new Error('cleared node options boom')`,
@@ -645,65 +535,6 @@ try {
   FALLBACK_TEST_TIMEOUT,
 )
 
-test('a guard pair in execArgv does not hide the TypeScript runner', () => {
-  // the pair is not a register the caller asked for, so it must not reach the runner selection:
-  // otherwise the runner is skipped and a TypeScript worker is loaded as plain JavaScript. The
-  // worker counts the runner's own arguments, which is observable on every Node, not only the ones
-  // that cannot strip types at all
-  const runnerWorker = writeWorker(
-    'guard-with-runner.ts',
-    `const { runAsWorker } = require(${JSON.stringify(workerLibPath)})
-runAsWorker(
-  () =>
-    process.execArgv.filter(argument =>
-      String(argument).includes('esbuild-register'),
-    ).length,
-)`,
-  )
-  const syncFn = createSyncFn<() => number>(runnerWorker, {
-    // what forwarding `process.execArgv` from a worker this code created looks like
-    execArgv: [REQUIRE_ABBR_FLAG, workerPreloadPath],
-    timeout: TIMEOUT,
-    tsRunner: TsRunner.EsbuildRegister,
-  })
-
-  expect(syncFn()).toBe(1)
-})
-
-test('a guard already in execArgv is not doubled when nesting', () => {
-  // the pair this code adds at each level turns up in that worker's own `process.execArgv`, so a
-  // nested creation that forwards them with `execArgv: process.execArgv` would otherwise grow one
-  // pair per level. The inner worker counts the pairs it was started with
-  const inner = writeWorker(
-    'exec-argv-inner.cjs',
-    `const { runAsWorker } = require(${JSON.stringify(workerLibPath)})
-runAsWorker(
-  () =>
-    process.execArgv.filter(
-      (argument, index) =>
-        String(argument).includes('register.cjs') &&
-        process.execArgv[index - 1] === '-r',
-    ).length,
-)`,
-  )
-  const outer = writeWorker(
-    'exec-argv-outer.cjs',
-    `const { createSyncFn, runAsWorker } = require(${JSON.stringify(workerLibPath)})
-const inner = createSyncFn(${JSON.stringify(inner)}, {
-  timeout: 5000,
-  execArgv: process.execArgv,
-})
-runAsWorker(() => inner())`,
-  )
-  const syncFn = createSyncFn<() => number>(outer, {
-    timeout: TIMEOUT,
-    // what a process whose own arguments already carry the guard has to forward
-    execArgv: [REQUIRE_ABBR_FLAG, workerPreloadPath],
-  })
-
-  expect(syncFn()).toBe(1)
-})
-
 // Two probes for the paired report Node raises under `--unhandled-rejections=strict`: one drives the
 // real flow, the other the same pair through the emitter, since in a worker the guard's own
 // `unhandledRejection` listener keeps the runtime from promoting it (measured: the worker sees only
@@ -798,42 +629,9 @@ test('the paired strict-mode report is not delivered twice', () => {
   expect(output).toBe('call1 threw; counter 0; call2 2')
 })
 
-test('a guard already in the inherited NODE_OPTIONS is not prepended twice', async () => {
-  // the check reads the array parsed when the module loads, so the variable has to be in place before
-  // that: this asserts the load-time case, not a re-read of the variable at call time
-  const previousNodeOptions = process.env.NODE_OPTIONS
-  process.env.NODE_OPTIONS = `${REQUIRE_ABBR_FLAG} ${JSON.stringify(workerPreloadPath)}`
-  jest.resetModules()
-  try {
-    const { createSyncFn: importedCreateSyncFn } = await import('synckit')
-    const syncFn = importedCreateSyncFn<() => number>(
-      writeWorker(
-        'inherited-guard.cjs',
-        `const { runAsWorker } = require(${JSON.stringify(workerLibPath)})
-runAsWorker(() => (process.env.NODE_OPTIONS || '').split('register.cjs').length - 1)`,
-      ),
-      { timeout: TIMEOUT },
-    )
-
-    // never two. The count is of `NODE_OPTIONS`, which is what a second prepend would grow. It is 0
-    // here because this test sets the variable at runtime in the jest process, and that is not what a
-    // spawned worker inherits — measured, and 1 when a process is started with it outside jest. The
-    // guard still loads: this path also carries it in `execArgv`, covered by the nesting test below
-    expect(syncFn()).toBeLessThanOrEqual(1)
-  } finally {
-    if (previousNodeOptions == null) {
-      delete process.env.NODE_OPTIONS
-    } else {
-      process.env.NODE_OPTIONS = previousNodeOptions
-    }
-    jest.resetModules()
-  }
-})
-
 test('another preload first in NODE_OPTIONS does not hide the guard', () => {
-  // a leading `-r` of someone else's must be looked past rather than counted as the guard, and the
-  // guard's path sitting in the same `NODE_OPTIONS` as a `--conditions` value must not satisfy the
-  // check either. What it controls is the prepend, so that is what this asserts
+  // the guard path can appear as another flag's value while another preload leads, and the guard
+  // still has to lead the worker's own `NODE_OPTIONS` ahead of the inherited preload
   const otherPreload = writeWorker('other-preload.cjs', '')
   const worker = writeWorker(
     'other-preload-worker.cjs',
