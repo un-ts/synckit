@@ -499,6 +499,44 @@ describe('helpers', () => {
         },
       )
 
+      test.each<[string[]]>([
+        [[STRIP_TYPES_FLAG, NO_STRIP_TYPES_FLAG, STRIP_TYPES_FLAG]],
+        [[NO_STRIP_TYPES_FLAG, STRIP_TYPES_FLAG]],
+        [[TRANSFORM_TYPES_FLAG, NO_STRIP_TYPES_FLAG, TRANSFORM_TYPES_FLAG]],
+      ])(
+        'enables stripping for the last explicit flag in %j',
+        async execArgv => {
+          setNodeVersion('22.17.1')
+          jest.resetModules()
+          const synckit = await import('synckit')
+          const { execArgv: result } = synckit.setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.Node,
+            execArgv,
+          })
+
+          expect(result).toEqual(execArgv)
+        },
+      )
+
+      test.each<[string[]]>([
+        [[STRIP_TYPES_FLAG, NO_STRIP_TYPES_FLAG]],
+        [[NO_STRIP_TYPES_FLAG]],
+      ])(
+        'disables stripping for the last explicit flag in %j',
+        async execArgv => {
+          setNodeVersion('22.17.1')
+          jest.resetModules()
+          const synckit = await import('synckit')
+
+          expect(() =>
+            synckit.setupTsRunner(workerTsPath, {
+              tsRunner: TsRunner.Node,
+              execArgv,
+            }),
+          ).toThrow('type stripping is disabled explicitly')
+        },
+      )
+
       test.each([['22.17.1'], ['23.5.0']])(
         'keeps strip mode from NODE_OPTIONS on Node %s',
         async version => {

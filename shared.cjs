@@ -225,7 +225,8 @@ const flagValues = (flag, args) =>
  */
 const getLastFlagName = (flag, args) => {
   const entries = flagEntries(flag, args)
-  return entries.at(-1)?.name
+  // eslint-disable-next-line unicorn-x/prefer-at -- Node 14 and 16.0-16.5 lack Array.prototype.at
+  return entries[entries.length - 1]?.name
 }
 
 /**
