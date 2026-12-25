@@ -67,7 +67,7 @@
     "@pkgr/core": "^0.3.6"
   },
   "devDependencies": {
-    "@1stg/common-config": "^17.0.0",
+    "@1stg/common-config": "^16.0.2",
     "@changesets/changelog-github": "^2.0.0",
     "@changesets/cli": "^3.0.0",
     "@commitlint/cli": "^21.0.2",
