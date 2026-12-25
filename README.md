@@ -141,28 +141,28 @@ Please view [`tsx`][] for its document
 
 ## Benchmark
 
-The following are the benchmark results of `synckit` against other libraries with Node.js v20.19.0 on my personal MacBook Pro with 64G M1 Max:
+The following are the benchmark results of `synckit` against other libraries with Node.js v26.15.1 on my personal MacBook Pro with 64G M1 Max:
 
 ```sh
 # cjs
-┌───────────┬────────────┬──────────────┬───────────────────┬─────────────┬────────────────┬───────────────────┬────────────────────────┬───────────┬─────────────────┐
-│ (index)   │ synckit    │ sync-threads │ perf sync-threads │ deasync     │ perf deasync   │ make-synchronized │ perf make-synchronized │ native    │ perf native     │
-├───────────┼────────────┼──────────────┼───────────────────┼─────────────┼────────────────┼───────────────────┼────────────────────────┼───────────┼─────────────────┤
-│ loadTime  │ '17.26ms'  │ '1.49ms'     │ '11.57x slower'   │ '146.55ms'  │ '8.49x faster' │ '1025.77ms'       │ '59.42x faster'        │ '0.29ms'  │ '59.71x slower' │
-│ runTime   │ '143.12ms' │ '3689.15ms'  │ '25.78x faster'   │ '1221.11ms' │ '8.53x faster' │ '2842.50ms'       │ '19.86x faster'        │ '12.64ms' │ '11.33x slower' │
-│ totalTime │ '160.38ms' │ '3690.64ms'  │ '23.01x faster'   │ '1367.66ms' │ '8.53x faster' │ '3868.27ms'       │ '24.12x faster'        │ '12.93ms' │ '12.41x slower' │
-└───────────┴────────────┴──────────────┴───────────────────┴─────────────┴────────────────┴───────────────────┴────────────────────────┴───────────┴─────────────────┘
+┌───────────┬───────────┬──────────────┬───────────────────┬────────────┬────────────────┬───────────────────┬────────────────────────┬───────────┬────────────────┐
+│ (index)   │ synckit   │ sync-threads │ perf sync-threads │ deasync    │ perf deasync   │ make-synchronized │ perf make-synchronized │ native    │ perf native    │
+├───────────┼───────────┼──────────────┼───────────────────┼────────────┼────────────────┼───────────────────┼────────────────────────┼───────────┼────────────────┤
+│ loadTime  │ '6.46ms'  │ '0.91ms'     │ '7.11x slower'    │ '1.31ms'   │ '4.95x slower' │ '339.49ms'        │ '52.57x faster'        │ '0.66ms'  │ '9.74x slower' │
+│ runTime   │ '55.62ms' │ '658.94ms'   │ '11.85x faster'   │ '542.90ms' │ '9.76x faster' │ '94.00ms'         │ '1.69x faster'         │ '13.53ms' │ '4.11x slower' │
+│ totalTime │ '62.08ms' │ '659.85ms'   │ '10.63x faster'   │ '544.21ms' │ '8.77x faster' │ '433.49ms'        │ '6.98x faster'         │ '14.19ms' │ '4.37x slower' │
+└───────────┴───────────┴──────────────┴───────────────────┴────────────┴────────────────┴───────────────────┴────────────────────────┴───────────┴────────────────┘
 ```
 
 ```sh
 # esm
-┌───────────┬────────────┬──────────────┬───────────────────┬─────────────┬────────────────┬───────────────────┬────────────────────────┬───────────┬─────────────────┐
-│ (index)   │ synckit    │ sync-threads │ perf sync-threads │ deasync     │ perf deasync   │ make-synchronized │ perf make-synchronized │ native    │ perf native     │
-├───────────┼────────────┼──────────────┼───────────────────┼─────────────┼────────────────┼───────────────────┼────────────────────────┼───────────┼─────────────────┤
-│ loadTime  │ '23.88ms'  │ '2.03ms'     │ '11.75x slower'   │ '70.95ms'   │ '2.97x faster' │ '400.24ms'        │ '16.76x faster'        │ '0.44ms'  │ '54.70x slower' │
-│ runTime   │ '139.56ms' │ '3570.12ms'  │ '25.58x faster'   │ '1150.99ms' │ '8.25x faster' │ '3484.04ms'       │ '24.96x faster'        │ '12.98ms' │ '10.75x slower' │
-│ totalTime │ '163.44ms' │ '3572.15ms'  │ '21.86x faster'   │ '1221.93ms' │ '7.48x faster' │ '3884.28ms'       │ '23.77x faster'        │ '13.42ms' │ '12.18x slower' │
-└───────────┴────────────┴──────────────┴───────────────────┴─────────────┴────────────────┴───────────────────┴────────────────────────┴───────────┴─────────────────┘
+┌───────────┬───────────┬──────────────┬───────────────────┬────────────┬─────────────────┬───────────────────┬────────────────────────┬───────────┬─────────────────┐
+│ (index)   │ synckit   │ sync-threads │ perf sync-threads │ deasync    │ perf deasync    │ make-synchronized │ perf make-synchronized │ native    │ perf native     │
+├───────────┼───────────┼──────────────┼───────────────────┼────────────┼─────────────────┼───────────────────┼────────────────────────┼───────────┼─────────────────┤
+│ loadTime  │ '10.19ms' │ '1.12ms'     │ '9.11x slower'    │ '2.13ms'   │ '4.79x slower'  │ '142.14ms'        │ '13.94x faster'        │ '0.44ms'  │ '23.32x slower' │
+│ runTime   │ '59.83ms' │ '627.92ms'   │ '10.50x faster'   │ '598.27ms' │ '10.00x faster' │ '94.76ms'         │ '1.58x faster'         │ '15.83ms' │ '3.78x slower'  │
+│ totalTime │ '70.02ms' │ '629.04ms'   │ '8.98x faster'    │ '600.40ms' │ '8.57x faster'  │ '236.90ms'        │ '3.38x faster'         │ '16.27ms' │ '4.30x slower'  │
+└───────────┴───────────┴──────────────┴───────────────────┴────────────┴─────────────────┴───────────────────┴────────────────────────┴───────────┴─────────────────┘
 ```
 
 See [benchmark.cjs](./benchmarks/benchmark.cjs.txt) and [benchmark.esm](./benchmarks/benchmark.esm.txt) for more details.
