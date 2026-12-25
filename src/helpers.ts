@@ -559,7 +559,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
 
   const sharedBufferView = createSharedBufferView()
 
-  const useEval = isTs ? !tsUseEsm : false
+  const useEval = isTs && !tsUseEsm
 
   const workerEntry =
     tsUseEsm && finalTsRunner === TsRunner.TsNode
