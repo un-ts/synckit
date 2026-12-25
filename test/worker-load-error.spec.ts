@@ -78,6 +78,22 @@ const expectThrows = (fn: () => unknown) => {
   return caught as Error & { code?: string }
 }
 
+const aliveMarker = (name: string, extra = '') => {
+  const marker = path.join(tmpdir, `${name}.marker`)
+  return {
+    marker,
+    code: `const fs = require('node:fs')
+${extra}setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
+
+`,
+  }
+}
+
+const expectWorkerStopped = async (marker: string) => {
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  expect(fs.existsSync(marker)).toBe(false)
+}
+
 /** Writes the worker from this body, and returns the synchronous function its caller gets. */
 const syncFnFor = <T extends AnyFn>(
   name: string,
@@ -535,100 +551,6 @@ try {
   FALLBACK_TEST_TIMEOUT,
 )
 
-// Two probes for the paired report Node raises under `--unhandled-rejections=strict`: one drives the
-// real flow, the other the same pair through the emitter, since in a worker the guard's own
-// `unhandledRejection` listener keeps the runtime from promoting it (measured: the worker sees only
-// `unhandledRejection`, where a main-thread script sees both with the same reason object)
-const strictWorkerTemplate = (
-  raise: string,
-) => `const { workerData } = require('node:worker_threads')
-const { runAsWorker } = require(${JSON.stringify(workerLibPath)})
-const { NOTIFY_INDEX } = require(${JSON.stringify(path.resolve(_dirname, '../shared.cjs'))})
-// a surviving handler keeps the guard's report non-fatal, so the failure it reports is the only one
-process.on('uncaughtException', () => {})
-runAsWorker(value => {
-  // read between calls, when nothing is racing: what the counter holds then is how many reports
-  // were left behind, since the call that consumed one has already thrown it
-  if (value === 'counter') {
-    return Atomics.load(workerData.sharedBufferView, NOTIFY_INDEX)
-  }
-  if (value === 1) {
-    ${raise}
-    // stay in flight, so the report lands while call 1 waits
-    return new Promise(resolve => setTimeout(() => resolve(1), 500))
-  }
-  return value
-})`
-
-const strictProbe = (
-  worker: string,
-) => `const { createSyncFn } = require(${JSON.stringify(workerLibPath)})
-const syncFn = createSyncFn(${JSON.stringify(worker)}, 5000)
-const out = []
-try {
-  syncFn(1)
-  out.push('call1 ok')
-} catch {
-  out.push('call1 threw')
-}
-try {
-  out.push('counter ' + syncFn('counter'))
-} catch (error) {
-  out.push('counter threw: ' + error.message)
-}
-try {
-  out.push('call2 ' + syncFn(2))
-} catch (error) {
-  out.push('call2 threw: ' + error.message)
-}
-process.stdout.write(out.join('; '))`
-
-test('a strict-mode rejection leaves the next call alone', () => {
-  // the realistic single-event flow: Node raises a rejection in the worker while call 1 is in flight,
-  // and a surviving handler keeps the report non-fatal. This one does not cover the dedupe — a worker
-  // emits only `unhandledRejection`, as measured — it covers the flow around it
-  const worker = writeWorker(
-    'strict-rejection.cjs',
-    strictWorkerTemplate("void Promise.reject(new Error('paired boom'))"),
-  )
-  const probe = writeWorker('strict-rejection-probe.cjs', strictProbe(worker))
-
-  const output = execFileSync(
-    process.execPath,
-    ['--unhandled-rejections=strict', probe],
-    {
-      encoding: 'utf8',
-      env: { ...process.env, SYNCKIT_TIMEOUT: '' },
-      timeout: 20_000,
-    },
-  )
-
-  expect(output).toBe('call1 threw; counter 0; call2 2')
-})
-
-test('the paired strict-mode report is not delivered twice', () => {
-  // one failure, both events, the same reason object — the pair Node raises in strict mode. It has to
-  // produce one report, and the counter shows it: read after the call that consumed the report has
-  // thrown it, one report leaves 0, and a second would leave 1 for the next call to be handed
-  const worker = writeWorker(
-    'paired-report.cjs',
-    strictWorkerTemplate(
-      `const reason = new Error('paired boom')
-    process.emit('uncaughtException', reason)
-    process.emit('unhandledRejection', reason)`,
-    ),
-  )
-  const probe = writeWorker('paired-report-probe.cjs', strictProbe(worker))
-
-  const output = execFileSync(process.execPath, [probe], {
-    encoding: 'utf8',
-    env: { ...process.env, SYNCKIT_TIMEOUT: '' },
-    timeout: 20_000,
-  })
-
-  expect(output).toBe('call1 threw; counter 0; call2 2')
-})
-
 test('another preload first in NODE_OPTIONS does not hide the guard', () => {
   // the guard path can appear as another flag's value while another preload leads, and the guard
   // still has to lead the worker's own `NODE_OPTIONS` ahead of the inherited preload
@@ -774,31 +696,40 @@ setTimeout(() => {
   expect(failureOf(syncFn)).toContain('boom while a call is in flight')
 })
 
-test('a worker that recovers through its own handler keeps serving', () => {
-  const syncFn = syncFnFor<(value: number) => number>(
-    'recovers.cjs',
-    throwOnFirstCallWorker(
-      'recovered by the worker',
-      `process.on('uncaughtException', () => {})\n\n`,
-    ),
-  )
+test.each([
+  ['without a handler', 'no-handler', '', 'unhandled runtime boom'],
+  [
+    'with an uncaughtException handler',
+    'uncaught-handler',
+    "process.on('uncaughtException', () => {})\n",
+    'handled by the worker',
+  ],
+  [
+    'with an exiting uncaughtException handler',
+    'exiting-handler',
+    "process.on('uncaughtException', () => process.exit(1))\n\n",
+    'handled by exiting',
+  ],
+  [
+    'with an unhandledRejection listener',
+    'rejection-listener',
+    "process.on('unhandledRejection', () => {})\n",
+    'cross-event boom',
+  ],
+])(
+  'a worker %s stops after an uncaught failure',
+  async (_name, fixture, extra, message) => {
+    const { marker, code } = aliveMarker(fixture, extra)
+    const syncFn = syncFnFor<(value: number) => number>(
+      `${fixture}.cjs`,
+      throwOnFirstCallWorker(message, code),
+    )
 
-  // the failure reaches the caller of the call that was in flight ...
-  expect(failureOf(syncFn, 1)).toContain('recovered by the worker')
-  // ... but the worker recovered, so the next call still reaches it
-  expect(syncFn(2)).toBe(2)
-})
-
-test('a registered worker with nothing left to handle it is written off', () => {
-  const syncFn = syncFnFor<(value: number) => number>(
-    'unhandled-runtime-failure.cjs',
-    throwOnFirstCallWorker('unhandled runtime boom'),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('unhandled runtime boom')
-  // nothing recovered it, so the worker is written off rather than reused
-  expect(failureOf(syncFn, 2)).toContain('unhandled runtime boom')
-})
+    expect(failureOf(syncFn, 1)).toContain(message)
+    expect(failureOf(syncFn, 2)).toContain(message)
+    await expectWorkerStopped(marker)
+  },
+)
 
 test('a worker that exits while a call is in flight is reported', () => {
   const syncFn = syncFnFor<() => unknown>(
@@ -816,91 +747,28 @@ test('a worker that exits while a call is in flight is reported', () => {
   expect(failureOf(syncFn)).toContain('Worker exited with code 2')
 })
 
-test('a worker whose own handler exits is not waited on', () => {
-  const syncFn = syncFnFor<(value: number) => number>(
-    'exits-in-its-own-handler.cjs',
-    throwOnFirstCallWorker(
-      'handled by exiting',
-      `process.on('uncaughtException', () => process.exit(1))\n\n`,
-    ),
-  )
-
-  // the failure itself is reported first, because the handler is still installed
-  expect(failureOf(syncFn, 1)).toContain('handled by exiting')
-  // and then the exit is, so the next call fails instead of waiting on a stopped worker
-  expect(failureOf(syncFn, 2)).toContain('Worker exited with code 1')
-})
-
-test('a fatal failure stops the worker instead of letting it keep running', async () => {
-  // the marker timer fires only if the worker's event loop is still alive, so the file is proof
-  // that the worker was stopped rather than merely written off by the caller
-  const marker = path.join(tmpdir, 'fatally-alive.marker')
-  const syncFn = syncFnFor<(value: number) => number>(
-    'fatal-keeps-running.cjs',
-    throwOnFirstCallWorker(
-      'fatal boom',
-      `const fs = require('node:fs')
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-
-`,
-    ),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('fatal boom')
-
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
-})
-
-test('an uncaught exception is fatal even with only a rejection listener', async () => {
-  // the worker's only listener is for the other event, which cannot handle an uncaught exception
-  const marker = path.join(tmpdir, 'rejection-listener-only.marker')
-  const syncFn = syncFnFor<(value: number) => number>(
-    'rejection-listener-only.cjs',
-    throwOnFirstCallWorker(
-      'cross-event boom',
-      `const fs = require('node:fs')
-process.on('unhandledRejection', () => {})
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-
-`,
-    ),
-  )
-
-  expect(failureOf(syncFn, 1)).toContain('cross-event boom')
-  // fatal, so the failure is cached and the worker is not reused
-  expect(failureOf(syncFn, 2)).toContain('cross-event boom')
-
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
-})
-
 test('a worker that fails while no call is waiting stops itself', async () => {
-  const marker = path.join(tmpdir, 'idle-fatal.marker')
+  const { marker, code } = aliveMarker('idle-fatal')
   const syncFn = syncFnFor<() => unknown>(
     'idle-fatal.cjs',
-    cjsWorker(`const fs = require('node:fs')
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
-setTimeout(() => {
+    cjsWorker(`${code}setTimeout(() => {
   throw new Error('idle fatal boom')
 }, 20)
 ${identityWorker}`),
   )
 
   // no caller is waiting to consume the report, so only the worker can stop itself
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
+  await expectWorkerStopped(marker)
 
   // the report was queued anyway, so the next caller still receives it
   expect(failureOf(syncFn)).toContain('idle fatal boom')
 })
 
 test('a reason that cannot be stringified still delivers a message', async () => {
-  const marker = path.join(tmpdir, 'unstringifiable.marker')
+  const { marker, code } = aliveMarker('unstringifiable')
   const syncFn = syncFnFor<() => unknown>(
     'unstringifiable.cjs',
-    cjsWorker(`const fs = require('node:fs')
-const boom = {
+    cjsWorker(`${code}const boom = {
   // an enumerable function defeats cloning of both explicit payloads
   fn: () => {},
   get message() {
@@ -911,7 +779,6 @@ const boom = {
     throw new Error('no string')
   },
 }
-setTimeout(() => fs.writeFileSync(${JSON.stringify(marker)}, 'alive'), 500)
 
 runAsWorker(
   () =>
@@ -928,21 +795,22 @@ runAsWorker(
   // worker did reach `runAsWorker`, so it failed while serving, not while loading
   expect(failureOf(syncFn)).toBe('Worker failed')
 
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  expect(fs.existsSync(marker)).toBe(false)
+  await expectWorkerStopped(marker)
 })
 
-test('an unhandled rejection is recoverable through an uncaughtException handler', () => {
+test('an unhandled rejection stops the worker even with a handler', async () => {
+  const { marker, code } = aliveMarker(
+    'rejection-handled',
+    "process.on('uncaughtException', () => {})\n",
+  )
   const syncFn = syncFnFor<(value: number) => number>(
-    'rejection-recovered.cjs',
+    'rejection-handled.cjs',
     cjsWorker(
-      `process.on('uncaughtException', () => {})
-
-runAsWorker(
+      `${code}runAsWorker(
   value =>
     new Promise(resolve => {
       if (value === 1) {
-        Promise.reject(new Error('recovered rejection'))
+        Promise.reject(new Error('handled rejection'))
       }
       setTimeout(() => resolve(value), 100)
     }),
@@ -950,64 +818,28 @@ runAsWorker(
     ),
   )
 
-  // the rejection reaches the caller of the call in flight ...
-  expect(failureOf(syncFn, 1)).toContain('recovered rejection')
-  // ... but under the default mode Node would promote a later one to the uncaughtException
-  // handler, so the worker keeps serving
-  expect(syncFn(2)).toBe(2)
+  expect(failureOf(syncFn, 1)).toContain('handled rejection')
+  expect(failureOf(syncFn, 2)).toContain('handled rejection')
+
+  await expectWorkerStopped(marker)
 })
 
-test('a later failure on a recovered worker is reported too', () => {
-  const syncFn = syncFnFor<(value: number) => number>(
-    'recovered-twice.cjs',
+test('an error getter that exits while reporting still wakes the caller', () => {
+  const syncFn = syncFnFor<() => unknown>(
+    'getter-exits.cjs',
     cjsWorker(
-      `process.on('uncaughtException', () => {})
-
-runAsWorker(
-  value =>
-    new Promise(resolve => {
-      if (value === 1) {
-        setTimeout(() => resolve(value), 100)
-      }
-      setTimeout(() => {
-        throw new Error(\`boom \${value}\`)
-      }, 20)
-    }),
-)`,
+      `runAsWorker(() => new Promise(resolve => setTimeout(() => resolve('late'), 300)))
+setTimeout(() => {
+  throw {
+    get trap() {
+      process.exit(2)
+    },
+  }
+}, 20)`,
     ),
   )
 
-  expect(failureOf(syncFn, 1)).toContain('boom 1')
-  // the worker recovered, so the guard armed again; without that the second failure would be
-  // swallowed by the worker's own handler and this call would wait out its deadline
-  expect(failureOf(syncFn, 2)).toContain('boom 2')
-})
-
-test('execArgv from the options sets the rejection mode the guard sees', () => {
-  const body = cjsWorker(
-    `runAsWorker(
-  value =>
-    new Promise(resolve => {
-      if (value === 1) {
-        Promise.reject(new Error('warned rejection'))
-      }
-      setTimeout(() => resolve(value), 100)
-    }),
-)`,
-  )
-
-  // the option becomes the worker's own `execArgv`, which the guard reads
-  const warned = syncFnFor<(value: number) => number>('warned.cjs', body, {
-    execArgv: ['--unhandled-rejections=warn'],
-  })
-  expect(failureOf(warned, 1)).toContain('warned rejection')
-  // `warn` leaves the worker serving, so the next call is answered
-  expect(warned(2)).toBe(2)
-
-  // without it the default `throw` stops the worker, and later calls keep throwing that failure
-  const thrown = syncFnFor<(value: number) => number>('thrown.cjs', body)
-  expect(failureOf(thrown, 1)).toContain('warned rejection')
-  expect(failureOf(thrown, 2)).toContain('warned rejection')
+  expect(failureOf(syncFn)).toContain('Worker exited with code 2')
 })
 
 test('options inherited from Object.prototype do not reach the worker', () => {

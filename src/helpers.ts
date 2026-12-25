@@ -1005,11 +1005,8 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
     spendNotification()
 
     if ('workerFailure' in msg) {
-      // a worker that never registered a handler, or that is gone, cannot serve later calls, so
-      // its failure is cached; one that only reported a failure may well serve again
-      if (msg.fatal) {
-        workerFailure = msg
-      }
+      // a failure stops the worker, so it cannot serve later calls
+      workerFailure = msg
 
       throw withProperties(msg.error, msg.properties)
     }

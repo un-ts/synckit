@@ -48,93 +48,6 @@ import {
 const setNodeVersion = (value: string) =>
   Object.defineProperty(process.versions, 'node', { value })
 
-/** How the mode probe is started: the process's own flags, and/or the `NODE_OPTIONS` it inherits. */
-interface ProbeFlags {
-  args?: string[]
-  nodeOptions?: string
-}
-
-/**
- * Writes a script that installs the load guard over a fake port, reports one listener-less
- * rejection, and prints whether that report was fatal and whether it stopped the process.
- */
-const writeRejectionModeProbe = () => {
-  const probe = path.join(
-    os.tmpdir(),
-    `synckit-rejection-mode-${process.pid}.cjs`,
-  )
-  fs.writeFileSync(
-    probe,
-    `const { installWorkerLoadGuard, markWorkerRegistered } = require(${JSON.stringify(
-      path.join(_dirname, '../register.cjs'),
-    )})
-const { createSharedBufferView } = require(${JSON.stringify(
-      path.join(_dirname, '../shared.cjs'),
-    )})
-const messages = []
-const port = { postMessage: message => messages.push(message) }
-const view = createSharedBufferView()
-installWorkerLoadGuard({ workerPort: port, sharedBufferView: view })
-markWorkerRegistered(view)
-let exited = false
-process.exit = () => {
-  exited = true
-}
-process.listeners('unhandledRejection').pop()(new Error('mode probe'))
-process.stdout.write(JSON.stringify({ fatal: messages[0].fatal, exited }))
-`,
-  )
-  return probe
-}
-
-/** Each case is how the probe was started, and whether a listener-less rejection is fatal. */
-const REJECTION_MODE_CASES: Array<[ProbeFlags, boolean]> = [
-  // Node 15+ defaults to `throw`, and the flag overrides it either way
-  [{}, true],
-  [{ args: ['--unhandled-rejections=throw'] }, true],
-  [{ args: ['--unhandled-rejections=strict'] }, true],
-  [{ args: ['--unhandled-rejections=warn'] }, false],
-  [{ args: ['--unhandled-rejections=none'] }, false],
-  // Node also takes the value as the next argument
-  [{ args: ['--unhandled-rejections', 'throw'] }, true],
-  [{ args: ['--unhandled-rejections', 'warn'] }, false],
-  // `NODE_OPTIONS` carries the mode too, in either form, and a worker inherits it
-  [{ nodeOptions: '--unhandled-rejections=warn' }, false],
-  [{ nodeOptions: '--unhandled-rejections warn' }, false],
-  [{ nodeOptions: '--unhandled-rejections=throw' }, true],
-  // the command line overrides `NODE_OPTIONS`, and the last flag wins, as Node does
-  [
-    {
-      args: ['--unhandled-rejections=throw'],
-      nodeOptions: '--unhandled-rejections=warn',
-    },
-    true,
-  ],
-  [
-    {
-      args: ['--unhandled-rejections=warn'],
-      nodeOptions: '--unhandled-rejections=throw',
-    },
-    false,
-  ],
-  [
-    { args: ['--unhandled-rejections=warn', '--unhandled-rejections=throw'] },
-    true,
-  ],
-  [
-    { args: ['--unhandled-rejections=throw', '--unhandled-rejections=warn'] },
-    false,
-  ],
-  // the last one in `execArgv` beats the earlier one there and the one in `NODE_OPTIONS`
-  [
-    {
-      args: ['--unhandled-rejections=warn', '--unhandled-rejections=throw'],
-      nodeOptions: '--unhandled-rejections=none',
-    },
-    true,
-  ],
-]
-
 describe('helpers', () => {
   describe('flag detection utilities', () => {
     test('hasRequireFlag', () => {
@@ -704,16 +617,15 @@ process.stdout.write(String(fn(1, 0)))`,
 
     const listeners = () => process.listenerCount('uncaughtException')
 
-    // the guard registers listeners on the process — `exit` included — so snapshot them all so a
-    // test that leaves the guard armed (a non-fatal report re-arms it) cannot leak into the next
-    // test, where enough leaked `exit` listeners make Node warn
+    // the guard registers listeners on the process — `exit` included — so snapshot them all so
+    // they cannot leak into the next test, where enough leaked `exit` listeners make Node warn
     let beforeListeners: {
       uncaughtException: unknown[]
       unhandledRejection: unknown[]
       exit: unknown[]
     }
 
-    /** Drop any listener the guard added since the snapshot, such as a re-armed one. */
+    /** Drop any listener the guard added since the snapshot. */
     const removeAddedListeners = () => {
       for (const listener of process.listeners('uncaughtException')) {
         if (!beforeListeners.uncaughtException.includes(listener)) {
@@ -738,7 +650,7 @@ process.stdout.write(String(fn(1, 0)))`,
         unhandledRejection: process.listeners('unhandledRejection'),
         exit: process.listeners('exit'),
       }
-      // a fatal report stops the worker; jest-runner installs its own `process.exit` when the file
+      // a report stops the worker; jest-runner installs its own `process.exit` when the file
       // runs, so spy on it here, after that replacement is in place
       jest
         .spyOn(process, 'exit')
@@ -753,9 +665,9 @@ process.stdout.write(String(fn(1, 0)))`,
     test('reports the error with its properties and wakes the main thread', () => {
       const { messages, port } = createPort()
       const view = createSharedBufferView()
-      const before = listeners()
 
-      install(port, view)(Object.assign(new Error('boom'), { code: 'E_BOOM' }))
+      const guard = install(port, view)
+      guard(Object.assign(new Error('boom'), { code: 'E_BOOM' }))
 
       expect(messages).toHaveLength(1)
       const [message] = messages as [
@@ -765,8 +677,11 @@ process.stdout.write(String(fn(1, 0)))`,
       expect(message.error.message).toBe('boom')
       expect(message.properties).toEqual({ code: 'E_BOOM' })
       expect(Atomics.load(view, 0)).toBe(1)
-      // invoking the guard disarmed it
-      expect(listeners()).toBe(before)
+      expect(jest.mocked(process.exit)).toHaveBeenCalledWith(1)
+      // a failure is reported and stops the worker once
+      guard(new Error('again'))
+      expect(messages).toHaveLength(1)
+      expect(Atomics.load(view, 0)).toBe(1)
     })
 
     test('reports a falsy failure as it is', () => {
@@ -815,28 +730,22 @@ process.stdout.write(String(fn(1, 0)))`,
 
     test('names the reason in the synthesized error', () => {
       // the port refuses the full error and the bare one, so the synthetic error is what is left
-      const fatal = createPort(2)
-      install(fatal.port, createSharedBufferView())(new Error('boom'))
+      const loadFailure = createPort(2)
+      install(loadFailure.port, createSharedBufferView())(new Error('boom'))
 
-      const [fatalMessage] = fatal.messages as [{ error: Error }]
-      expect(fatalMessage.error.message).toBe(
+      const [loadFailureMessage] = loadFailure.messages as [{ error: Error }]
+      expect(loadFailureMessage.error.message).toBe(
         'Worker module failed to load: boom',
       )
 
-      const handler = jest.fn()
-      process.on('uncaughtException', handler)
-      try {
-        const recovered = createPort(2)
-        const view = createSharedBufferView()
-        const guard = install(recovered.port, view)
-        markWorkerRegistered(view)
-        guard(new Error('boom'))
+      const registered = createPort(2)
+      const registeredView = createSharedBufferView()
+      const guard = install(registered.port, registeredView)
+      markWorkerRegistered(registeredView)
+      guard(new Error('boom'))
 
-        const [recoveredMessage] = recovered.messages as [{ error: Error }]
-        expect(recoveredMessage.error.message).toBe('Worker failed: boom')
-      } finally {
-        process.off('uncaughtException', handler)
-      }
+      const [registeredMessage] = registered.messages as [{ error: Error }]
+      expect(registeredMessage.error.message).toBe('Worker failed: boom')
     })
 
     test('falls back to `instanceof` when `Error.isError` is unavailable', async () => {
@@ -868,147 +777,32 @@ process.stdout.write(String(fn(1, 0)))`,
       }
     })
 
-    test('judges recovery per event, not across events', () => {
-      const handler = jest.fn()
-      process.on('unhandledRejection', handler)
-      try {
-        const { messages, port } = createPort()
-        const view = createSharedBufferView()
-        const guard = install(port, view)
-        markWorkerRegistered(view)
-
-        guard(new Error('uncaught boom'))
-
-        // a listener for the other event cannot handle an uncaught exception
-        const [message] = messages as [{ fatal: boolean }]
-        expect(message.fatal).toBe(true)
-        expect(jest.mocked(process.exit)).toHaveBeenCalledWith(1)
-      } finally {
-        process.off('unhandledRejection', handler)
-      }
-    })
-
-    test('an unhandled rejection is recoverable through an uncaughtException listener', () => {
-      const handler = jest.fn()
-      process.on('uncaughtException', handler)
-      try {
-        const { messages, port } = createPort()
-        const view = createSharedBufferView()
-        installWorkerLoadGuard({ workerPort: port, sharedBufferView: view })
-        const rejectionGuard = process
-          .listeners('unhandledRejection')
-          .pop() as unknown as (reason: unknown) => void
-        markWorkerRegistered(view)
-
-        rejectionGuard(new Error('rejection boom'))
-
-        // Node promotes a rejection to the uncaughtException handler under the default mode
-        const [message] = messages as [{ fatal: boolean }]
-        expect(message.fatal).toBe(false)
-        expect(jest.mocked(process.exit)).not.toHaveBeenCalled()
-      } finally {
-        process.off('uncaughtException', handler)
-      }
-    })
-
-    test('marks a failure fatal unless the worker is left handled', () => {
-      // never registered: nothing can serve a later call
-      const first = createPort()
-      const firstView = createSharedBufferView()
-      install(first.port, firstView)(new Error('before registering'))
-      expect((first.messages[0] as { fatal: boolean }).fatal).toBe(true)
-
-      // registered, and another listener is left to handle the event
-      const handler = jest.fn()
-      process.on('uncaughtException', handler)
-      try {
-        const second = createPort()
-        const secondView = createSharedBufferView()
-        const guard = install(second.port, secondView)
-        markWorkerRegistered(secondView)
-        guard(new Error('after registering'))
-        expect((second.messages[0] as { fatal: boolean }).fatal).toBe(false)
-      } finally {
-        process.off('uncaughtException', handler)
-      }
-
-      // registered, but nothing is left to handle it: the worker would have died. The second case
-      // re-armed its own guard, so drop that before asking about this view on its own.
-      removeAddedListeners()
-      const third = createPort()
-      const thirdView = createSharedBufferView()
-      const guard = install(third.port, thirdView)
-      markWorkerRegistered(thirdView)
-      guard(new Error('unhandled after registering'))
-      expect((third.messages[0] as { fatal: boolean }).fatal).toBe(true)
-    })
-
-    test('arms again after a non-fatal report', () => {
-      const handler = jest.fn()
-      process.on('uncaughtException', handler)
-      try {
-        const { messages, port } = createPort()
-        const view = createSharedBufferView()
-        const before = listeners()
-        const guard = install(port, view)
-        markWorkerRegistered(view)
-
-        guard(new Error('first'))
-
-        // non-fatal, so the guard is armed again for the next failure
-        expect((messages[0] as { fatal: boolean }).fatal).toBe(false)
-        expect(messages).toHaveLength(1)
-        expect(listeners()).toBe(before + 1)
-
-        // the re-armed listener reports the second failure with its own reason
-        const second = process
-          .listeners('uncaughtException')
-          .pop() as unknown as (error: unknown) => void
-        second(new Error('second'))
-
-        expect(messages).toHaveLength(2)
-        expect((messages[1] as { error: Error }).error.message).toBe('second')
-        expect((messages[1] as { fatal: boolean }).fatal).toBe(false)
-      } finally {
-        process.off('uncaughtException', handler)
-      }
-    })
-
-    test('follows the runtime rejection mode for a listener-less rejection', () => {
-      const probe = writeRejectionModeProbe()
-      const classify = ({ args, nodeOptions }: ProbeFlags = {}) =>
-        JSON.parse(
-          execFileSync(process.execPath, [...(args ?? []), probe], {
-            encoding: 'utf8',
-            env: { ...process.env, NODE_OPTIONS: nodeOptions ?? '' },
-          }),
-        ) as { fatal: boolean; exited: boolean }
-
-      try {
-        for (const [flags, fatal] of REJECTION_MODE_CASES) {
-          expect(classify(flags)).toEqual({ fatal, exited: fatal })
-        }
-      } finally {
-        fs.rmSync(probe, { force: true })
-      }
-    })
-
-    test('arms once, and stays disarmed after a fatal report', () => {
+    test('stops the worker for both uncaught exceptions and unhandled rejections', () => {
       const { messages, port } = createPort()
+      const view = createSharedBufferView()
+      install(port, view)
+      const rejectionGuard = process
+        .listeners('unhandledRejection')
+        .pop() as unknown as (reason: unknown) => void
+      markWorkerRegistered(view)
+
+      rejectionGuard(new Error('rejection boom'))
+
+      expect(messages).toHaveLength(1)
+      expect(jest.mocked(process.exit)).toHaveBeenCalledWith(1)
+    })
+
+    test('arms once', () => {
+      const { port } = createPort()
       const view = createSharedBufferView()
       const before = listeners()
 
-      const guard = install(port, view)
+      install(port, view)
       expect(listeners()).toBe(before + 1)
 
       // arming again is a no-op
       installWorkerLoadGuard({ workerPort: port, sharedBufferView: view })
       expect(listeners()).toBe(before + 1)
-
-      // a fatal report stops the worker, so it is not armed again
-      guard(new Error('boom'))
-      expect(messages).toHaveLength(1)
-      expect(listeners()).toBe(before)
     })
 
     test('generateGlobals returns nothing without shims', () => {

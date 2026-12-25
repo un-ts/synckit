@@ -63,11 +63,6 @@ export type WorkerToMainMessage<T> = DataMessage<T> & {
 export interface WorkerFailureMessage {
   /** Set by the preload rather than by a request. */
   workerFailure: true
-  /**
-   * Whether the worker cannot serve a later call: it never registered a handler, nothing is left
-   * to handle the failure, or it exited.
-   */
-  fatal: boolean
   error: unknown
   properties?: object
 }
