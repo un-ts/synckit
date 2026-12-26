@@ -27,6 +27,7 @@ import {
   LOADER_FLAG,
   NODE_VERSION,
   NO_STRIP_TYPES_FLAG,
+  NO_STRIP_TYPES_FLAGS,
   REQUIRE_ABBR_FLAG,
   REQUIRE_FLAG,
   STRIP_TYPES_NODE_VERSION,
@@ -425,40 +426,111 @@ describe('helpers', () => {
         }
       })
 
-      test('adds a flag when NODE_OPTIONS disables stripping on a default version', async () => {
-        setNodeVersion('22.18.0')
-        const features = Object.getOwnPropertyDescriptor(
-          process.features,
-          'typescript',
-        )
-        Object.defineProperty(process.features, 'typescript', {
-          configurable: true,
-          value: 'strip',
-        })
-        const nodeOptions = process.env.NODE_OPTIONS
+      test.each([...NO_STRIP_TYPES_FLAGS])(
+        'adds a flag when NODE_OPTIONS uses %s on a default version',
+        async noStripTypesFlag => {
+          setNodeVersion('22.18.0')
+          const features = Object.getOwnPropertyDescriptor(
+            process.features,
+            'typescript',
+          )
+          Object.defineProperty(process.features, 'typescript', {
+            configurable: true,
+            value: 'strip',
+          })
+          const nodeOptions = process.env.NODE_OPTIONS
 
-        process.env.NODE_OPTIONS = NO_STRIP_TYPES_FLAG
-        try {
+          process.env.NODE_OPTIONS = noStripTypesFlag
+          try {
+            jest.resetModules()
+            const synckit = await import('synckit')
+            const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+              tsRunner: TsRunner.Node,
+            })
+
+            expect(execArgv).toEqual([STRIP_TYPES_FLAG])
+          } finally {
+            if (nodeOptions == null) {
+              delete process.env.NODE_OPTIONS
+            } else {
+              process.env.NODE_OPTIONS = nodeOptions
+            }
+            if (features) {
+              Object.defineProperty(process.features, 'typescript', features)
+            } else {
+              Reflect.deleteProperty(process.features, 'typescript')
+            }
+          }
+        },
+      )
+
+      test.each([...NO_STRIP_TYPES_FLAGS])(
+        'treats %s in NODE_OPTIONS as disabling stripping',
+        async noStripTypesFlag => {
+          setNodeVersion('26.0.0')
+          const features = Object.getOwnPropertyDescriptor(
+            process.features,
+            'typescript',
+          )
+          Object.defineProperty(process.features, 'typescript', {
+            configurable: true,
+            value: false,
+          })
+          const nodeOptions = process.env.NODE_OPTIONS
+
+          process.env.NODE_OPTIONS = noStripTypesFlag
+          try {
+            jest.resetModules()
+            const synckit = await import('synckit')
+
+            expect(synckit.NO_STRIP_TYPES).toBe(true)
+            expect(() =>
+              synckit.setupTsRunner(workerTsPath, {
+                tsRunner: TsRunner.Node,
+              }),
+            ).toThrow('type stripping is disabled explicitly')
+          } finally {
+            if (nodeOptions == null) {
+              delete process.env.NODE_OPTIONS
+            } else {
+              process.env.NODE_OPTIONS = nodeOptions
+            }
+            if (features) {
+              Object.defineProperty(process.features, 'typescript', features)
+            } else {
+              Reflect.deleteProperty(process.features, 'typescript')
+            }
+          }
+        },
+      )
+
+      test.each([...NO_STRIP_TYPES_FLAGS])(
+        'honors %s in worker execArgv',
+        async noStripTypesFlag => {
+          setNodeVersion('26.0.0')
           jest.resetModules()
           const synckit = await import('synckit')
+
+          expect(() =>
+            synckit.setupTsRunner(workerTsPath, {
+              tsRunner: TsRunner.Node,
+              execArgv: [noStripTypesFlag],
+            }),
+          ).toThrow('type stripping is disabled explicitly')
+          expect(() =>
+            synckit.setupTsRunner(workerTsPath, {
+              tsRunner: TsRunner.Node,
+              execArgv: [STRIP_TYPES_FLAG, noStripTypesFlag],
+            }),
+          ).toThrow('type stripping is disabled explicitly')
           const { execArgv } = synckit.setupTsRunner(workerTsPath, {
             tsRunner: TsRunner.Node,
+            execArgv: [noStripTypesFlag, STRIP_TYPES_FLAG],
           })
 
-          expect(execArgv).toEqual([STRIP_TYPES_FLAG])
-        } finally {
-          if (nodeOptions == null) {
-            delete process.env.NODE_OPTIONS
-          } else {
-            process.env.NODE_OPTIONS = nodeOptions
-          }
-          if (features) {
-            Object.defineProperty(process.features, 'typescript', features)
-          } else {
-            Reflect.deleteProperty(process.features, 'typescript')
-          }
-        }
-      })
+          expect(execArgv).toEqual([noStripTypesFlag, STRIP_TYPES_FLAG])
+        },
+      )
 
       testIf(compareNodeVersion(STRIP_TYPES_NODE_VERSION) >= 0)(
         'loads a TS worker when NODE_OPTIONS disables stripping and CLI enables it',

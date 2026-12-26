@@ -101,7 +101,7 @@ As of `Node` v22.18 and v23.6, type stripping is enabled by default. On earlier 
 
 Type stripping alone doesn't support [TypeScript features that need code generation](https://nodejs.org/docs/latest/api/typescript.html#typescript-features), like enums or parameter properties. To use them in a worker, add `--experimental-transform-types` to `execArgv` where supported. When type stripping isn't the default and `execArgv` has neither `--experimental-strip-types` nor `--experimental-transform-types`, `synckit` adds the supported flag automatically.
 
-When `synckit` detects a supported `Node` version, it will execute the worker file with the `node` runner by default, you can disable this behavior by setting `--no-experimental-strip-types` flag via `NODE_OPTIONS` env or cli arg.
+When `synckit` detects a supported `Node` version, it will execute the worker file with the `node` runner by default. You can disable this behavior by setting `--no-strip-types` where Node supports the stable flag, or `--no-experimental-strip-types` on earlier versions, via `NODE_OPTIONS` env or cli arg.
 
 #### `bun` (Default, Bun)
 

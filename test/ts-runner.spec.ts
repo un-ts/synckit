@@ -11,6 +11,7 @@ import {
   STRIP_TYPES_NODE_VERSION,
   TsRunner,
   NO_STRIP_TYPES_FLAG,
+  NO_STRIP_TYPES_STABLE_FLAG,
   compareNodeVersion,
   TS_ESM_PARTIAL_SUPPORTED,
   MTS_SUPPORTED,
@@ -187,6 +188,19 @@ test(TsRunner.Node, async () => {
       execArgv: [NO_STRIP_TYPES_FLAG],
     }),
   ).toThrow('type stripping is disabled explicitly')
+
+  // Node 24.12+ and 25.2+ accept the stable no-strip flag
+  if (
+    compareNodeVersion('24.12') >= 0 &&
+    (compareNodeVersion('25') < 0 || compareNodeVersion('25.2') >= 0)
+  ) {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.Node,
+        execArgv: [NO_STRIP_TYPES_STABLE_FLAG],
+      }),
+    ).toThrow('type stripping is disabled explicitly')
+  }
 
   let syncFn = createSyncFn<AsyncWorkerFn>(workerJsPath)
 

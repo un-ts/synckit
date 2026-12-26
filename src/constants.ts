@@ -70,10 +70,15 @@ export const STRIP_TYPES_BY_DEFAULT =
 export const STRIP_TYPES_FLAG = '--experimental-strip-types'
 export const TRANSFORM_TYPES_FLAG = '--experimental-transform-types'
 export const NO_STRIP_TYPES_FLAG = '--no-experimental-strip-types'
+export const NO_STRIP_TYPES_STABLE_FLAG = '--no-strip-types'
+export const NO_STRIP_TYPES_FLAGS = new Set([
+  NO_STRIP_TYPES_FLAG,
+  NO_STRIP_TYPES_STABLE_FLAG,
+])
 
 export const NO_STRIP_TYPES =
-  // only consider `process.features.typescript` when `--no-experimental-strip-types` flag enabled
-  hasFlag(NO_STRIP_TYPES_FLAG) && // >=
+  // only consider `process.features.typescript` when a disabling flag is enabled
+  hasFlag(NO_STRIP_TYPES_FLAGS) && // >=
   (compareNodeVersion(FEATURE_TYPESCRIPT_NODE_VERSION) >= 0
     ? process.features.typescript === false
     : !hasFlag(STRIP_TYPES_FLAG) && !hasFlag(TRANSFORM_TYPES_FLAG))
