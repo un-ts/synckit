@@ -2,4 +2,4 @@
 "synckit": patch
 ---
 
-Use Node's `process.allowedNodeEnvironmentFlags` to detect `--experimental-transform-types` availability, so Node 26 — where the flag was removed — falls back to strip types. Require the runtime flag and the existing Node 20.6+ floor for `--import`; Node 18.19 was verified to fail for TSX/SWC `.ts` workers. Correct `MODULE_REGISTER_SUPPORTED` so Node 19.x and 20.0–20.5 are not reported as supporting `module.register`. The now-unused `TRANSFORM_TYPES_NODE_VERSION` constant was removed.
+Use Node's `process.allowedNodeEnvironmentFlags` to detect `--experimental-transform-types` availability, so Node 26 — where the flag was removed — falls back to strip types. Keep `IMPORT_FLAG_SUPPORTED` to flag availability and let each runner choose `--import` or `--loader`: SWC uses the import entry where `module.register` exists (Node 18.19.x and 20.6+), while TSX uses it where its synchronous `registerHooks` path is supported (Node 22.22.3+, 24.11.1+, 25.1+ and 26+). Correct `MODULE_REGISTER_SUPPORTED` so Node 19.x and 20.0–20.5 are not reported as supporting `module.register`. The now-unused `TRANSFORM_TYPES_NODE_VERSION` constant was removed.

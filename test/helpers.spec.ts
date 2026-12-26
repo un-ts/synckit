@@ -369,6 +369,48 @@ describe('helpers', () => {
       })
     })
 
+    describe('runner import support by Node version', () => {
+      afterEach(() => {
+        setNodeVersion(NODE_VERSION)
+        jest.resetModules()
+      })
+
+      test.each([
+        ['18.18.0', false, false],
+        ['18.19.0', true, false],
+        ['22.22.2', true, false],
+        ['22.22.3', true, true],
+        ['24.11.0', true, false],
+        ['24.11.1', true, true],
+        ['26.0.0', true, true],
+      ])(
+        'Node %s: SWC import=%s, TSX import=%s',
+        async (version, swcUsesImport, tsxUsesImport) => {
+          setNodeVersion(version)
+          jest.resetModules()
+          const synckit = await import('synckit')
+          const importFlagSupported =
+            process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)
+
+          for (const [tsRunner, usesImport] of [
+            [TsRunner.SWC, swcUsesImport],
+            [TsRunner.TSX, tsxUsesImport],
+          ] as const) {
+            const { execArgv } = synckit.setupTsRunner(workerTsPath, {
+              tsRunner,
+            })
+            const expectedImport = usesImport && importFlagSupported
+            expect(execArgv).toContain(
+              expectedImport ? IMPORT_FLAG : LOADER_FLAG,
+            )
+            expect(execArgv).not.toContain(
+              expectedImport ? LOADER_FLAG : IMPORT_FLAG,
+            )
+          }
+        },
+      )
+    })
+
     describe('type stripping flags by Node version', () => {
       afterEach(() => {
         setNodeVersion(NODE_VERSION)
