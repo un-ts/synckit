@@ -39,7 +39,7 @@ import {
   STRIP_TYPES_FLAG,
   STRIP_TYPES_NODE_VERSION,
   TRANSFORM_TYPES_FLAG,
-  TRANSFORM_TYPES_NODE_VERSION,
+  TRANSFORM_TYPES_FLAG_SUPPORTED,
   TS_ESM_PARTIAL_SUPPORTED,
   TsRunner,
 } from './constants.js'
@@ -298,7 +298,7 @@ export const setupTsRunner = (
           execArgv = [
             STRIP_TYPES_BY_DEFAULT ||
             // <
-            compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) < 0
+            !TRANSFORM_TYPES_FLAG_SUPPORTED
               ? STRIP_TYPES_FLAG
               : TRANSFORM_TYPES_FLAG,
             ...execArgv,

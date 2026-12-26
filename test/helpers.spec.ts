@@ -25,6 +25,7 @@ import {
 import {
   IMPORT_FLAG,
   LOADER_FLAG,
+  MODULE_REGISTER_SUPPORTED,
   NODE_VERSION,
   NO_STRIP_TYPES_FLAG,
   NO_STRIP_TYPES_FLAGS,
@@ -350,21 +351,42 @@ describe('helpers', () => {
       expect(result.workerPath).toBe(workerMtsPath)
     })
 
+    test.each([TsRunner.SWC, TsRunner.TSX])(
+      'uses the supported ESM registration flag for %s',
+      tsRunner => {
+        const { execArgv } = setupTsRunner(workerTsPath, { tsRunner })
+        const supportsImport =
+          process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG) &&
+          MODULE_REGISTER_SUPPORTED
+
+        expect(execArgv).toContain(supportsImport ? IMPORT_FLAG : LOADER_FLAG)
+      },
+    )
+
     describe('type stripping flags by Node version', () => {
       afterEach(() => {
         setNodeVersion(NODE_VERSION)
         jest.resetModules()
       })
 
+      // `--experimental-transform-types` support is detected from the running Node,
+      // since Node 26 removed the flag even though its version is above 22.7.
+      const transformTypesFlags = process.allowedNodeEnvironmentFlags.has(
+        TRANSFORM_TYPES_FLAG,
+      )
+        ? [TRANSFORM_TYPES_FLAG]
+        : [STRIP_TYPES_FLAG]
+
       // https://github.com/un-ts/synckit/issues/289
       test.each<[string, boolean, string[]]>([
         ['22.6.0', false, [STRIP_TYPES_FLAG]],
-        ['22.17.1', false, [TRANSFORM_TYPES_FLAG]],
+        ['22.17.1', false, transformTypesFlags],
         ['22.18.0', true, []],
         ['22.23.4', true, []],
-        ['23.5.0', false, [TRANSFORM_TYPES_FLAG]],
+        ['23.5.0', false, transformTypesFlags],
         ['23.6.0', true, []],
         ['24.0.0', true, []],
+        ['26.0.0', true, []],
       ])(
         'Node %s strips types by default: %s',
         async (version, stripsByDefault, expectedFlags) => {
