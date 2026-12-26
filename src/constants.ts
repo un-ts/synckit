@@ -108,7 +108,7 @@ export const EXPERIMENTAL_LOADER_FLAG = '--experimental-loader'
 
 export const LOADER_FLAGS = new Set([LOADER_FLAG, EXPERIMENTAL_LOADER_FLAG])
 
-// Node 18.18 accepts `--import`, but the ESM runners need `module.register`.
+// Keep the Node 20.6+ floor: runner integration on Node 18.19 is not verified.
 export const IMPORT_FLAG_SUPPORTED =
-  MODULE_REGISTER_SUPPORTED &&
+  compareNodeVersion('20.6') >= 0 &&
   process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)

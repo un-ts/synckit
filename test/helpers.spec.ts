@@ -25,7 +25,6 @@ import {
 import {
   IMPORT_FLAG,
   LOADER_FLAG,
-  MODULE_REGISTER_SUPPORTED,
   NODE_VERSION,
   NO_STRIP_TYPES_FLAG,
   NO_STRIP_TYPES_FLAGS,
@@ -356,8 +355,8 @@ describe('helpers', () => {
       tsRunner => {
         const { execArgv } = setupTsRunner(workerTsPath, { tsRunner })
         const supportsImport =
-          process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG) &&
-          MODULE_REGISTER_SUPPORTED
+          compareNodeVersion('20.6') >= 0 &&
+          process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)
 
         expect(execArgv).toContain(supportsImport ? IMPORT_FLAG : LOADER_FLAG)
       },
@@ -383,6 +382,29 @@ describe('helpers', () => {
 
         expect(synckit.MODULE_REGISTER_SUPPORTED).toBe(expected)
       })
+    })
+
+    describe('import flag support by Node version', () => {
+      afterEach(() => {
+        setNodeVersion(NODE_VERSION)
+        jest.resetModules()
+      })
+
+      if (process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)) {
+        test.each([
+          ['18.18.0', false],
+          ['18.19.0', false],
+          ['19.9.0', false],
+          ['20.5.1', false],
+          ['20.6.0', true],
+        ])('Node %s: %s', async (version, expected) => {
+          setNodeVersion(version)
+          jest.resetModules()
+          const synckit = await import('synckit')
+
+          expect(synckit.IMPORT_FLAG_SUPPORTED).toBe(expected)
+        })
+      }
     })
 
     describe('type stripping flags by Node version', () => {
