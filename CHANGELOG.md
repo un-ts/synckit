@@ -1,5 +1,11 @@
 # synckit
 
+## 0.12.6
+
+### Patch Changes
+
+- [#303](https://github.com/un-ts/synckit/pull/303) [`cfebad5`](https://github.com/un-ts/synckit/commit/cfebad59a84cbdc7895316f4e1900e64d5954a01) Thanks [@JounQin](https://github.com/JounQin)! - Recognize Node's stable `--no-strip-types` flag in addition to `--no-experimental-strip-types` when detecting disabled type stripping, and honor the last type-stripping flag when enabling and disabling flags are combined in `execArgv`.
+
 ## 0.12.5
 
 ### Patch Changes
