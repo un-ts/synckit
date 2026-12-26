@@ -176,8 +176,7 @@ const TSX_IMPORT_SUPPORTED =
   IMPORT_FLAG_SUPPORTED &&
   ((compareNodeVersion('22.22.3') >= 0 && compareNodeVersion('23') < 0) ||
     (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
-    (compareNodeVersion('25.1') >= 0 && compareNodeVersion('26') < 0) ||
-    compareNodeVersion('26') >= 0)
+    compareNodeVersion('25.1') >= 0)
 
 /**
  * The PnP API's own path, or `undefined` when this process does not run under PnP.
