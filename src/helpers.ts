@@ -159,14 +159,8 @@ const noteEmptyRead = (
 export const hasRequireFlag = (execArgv: string[]) =>
   execArgv.some(execArg => REQUIRE_FLAGS.has(execArg))
 
-export const hasImportFlag = (execArgv: string[], value?: string) =>
-  value == null
-    ? execArgv.includes(IMPORT_FLAG)
-    : execArgv.some(
-        (arg, index) =>
-          arg === `${IMPORT_FLAG}=${value}` ||
-          (arg === IMPORT_FLAG && execArgv[index + 1] === value),
-      )
+export const hasImportFlag = (execArgv: string[]) =>
+  execArgv.includes(IMPORT_FLAG)
 
 export const hasLoaderFlag = (execArgv: string[]) =>
   execArgv.some(execArg => LOADER_FLAGS.has(execArg))
@@ -356,9 +350,12 @@ export const setupTsRunner = (
       }
       // https://github.com/oxc-project/oxc-node#usage
       case TsRunner.OXC: {
-        const register = `@${TsRunner.OXC}-node/core/register`
-        if (!hasImportFlag(execArgv, register)) {
-          execArgv = [IMPORT_FLAG, register, ...execArgv]
+        if (!execArgv.includes(IMPORT_FLAG)) {
+          execArgv = [
+            IMPORT_FLAG,
+            `@${TsRunner.OXC}-node/core/register`,
+            ...execArgv,
+          ]
         }
         break
       }
@@ -366,9 +363,12 @@ export const setupTsRunner = (
       case TsRunner.SWC: {
         if (tsUseEsm) {
           if (IMPORT_FLAG_SUPPORTED) {
-            const register = `@${TsRunner.SWC}-node/register/esm-register`
-            if (!hasImportFlag(execArgv, register)) {
-              execArgv = [IMPORT_FLAG, register, ...execArgv]
+            if (!hasImportFlag(execArgv)) {
+              execArgv = [
+                IMPORT_FLAG,
+                `@${TsRunner.SWC}-node/register/esm-register`,
+                ...execArgv,
+              ]
             }
           } else if (!hasLoaderFlag(execArgv)) {
             execArgv = [
@@ -389,7 +389,7 @@ export const setupTsRunner = (
       // https://tsx.is/dev-api/node-cli#node-js-cli
       case TsRunner.TSX: {
         if (IMPORT_FLAG_SUPPORTED) {
-          if (!hasImportFlag(execArgv, TsRunner.TSX)) {
+          if (!execArgv.includes(IMPORT_FLAG)) {
             execArgv = [IMPORT_FLAG, TsRunner.TSX, ...execArgv]
           }
         } else if (!execArgv.includes(LOADER_FLAG)) {
