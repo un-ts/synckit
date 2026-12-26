@@ -1,3 +1,5 @@
+import * as nodeModule from 'node:module'
+
 import { getEnv } from '../shared.cjs'
 
 import { compareNodeVersion, hasFlag } from './common.js'
@@ -38,11 +40,10 @@ export const TS_ESM_PARTIAL_SUPPORTED =
 // >=, `module.register` is required
 export const MTS_SUPPORTED = compareNodeVersion('20.8') >= 0
 
-// https://nodejs.org/api/module.html#moduleregisterspecifier-parenturl-options
+// Detect the API directly: Node 19.x and 20.0–20.5 accept `--import` but lack
+// `module.register`.
 export const MODULE_REGISTER_SUPPORTED =
-  compareNodeVersion('20.6') >= 0 ||
-  // >=
-  (compareNodeVersion('18.19') >= 0 && compareNodeVersion('19') < 0)
+  typeof nodeModule.register === 'function'
 
 // https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping
 export const STRIP_TYPES_NODE_VERSION = '22.6'
