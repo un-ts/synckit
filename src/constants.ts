@@ -40,9 +40,9 @@ export const MTS_SUPPORTED = compareNodeVersion('20.8') >= 0
 
 // https://nodejs.org/api/module.html#moduleregisterspecifier-parenturl-options
 export const MODULE_REGISTER_SUPPORTED =
-  MTS_SUPPORTED ||
+  compareNodeVersion('20.6') >= 0 ||
   // >=
-  compareNodeVersion('18.19') >= 0
+  (compareNodeVersion('18.19') >= 0 && compareNodeVersion('19') < 0)
 
 // https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping
 export const STRIP_TYPES_NODE_VERSION = '22.6'

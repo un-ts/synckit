@@ -24,6 +24,7 @@ import {
 
 import {
   IMPORT_FLAG,
+  IMPORT_FLAG_SUPPORTED,
   LOADER_FLAG,
   MODULE_REGISTER_SUPPORTED,
   NODE_VERSION,
@@ -74,6 +75,15 @@ describe('helpers', () => {
     test('hasImportFlag', () => {
       // Should return true when --import flag is present
       expect(hasImportFlag([IMPORT_FLAG, 'some-module'])).toBe(true)
+
+      expect(hasImportFlag([IMPORT_FLAG, 'some-module'], 'some-module')).toBe(
+        true,
+      )
+      expect(hasImportFlag([IMPORT_FLAG, 'some-module'], 'other')).toBe(false)
+      expect(hasImportFlag([`${IMPORT_FLAG}=some-module`], 'some-module')).toBe(
+        true,
+      )
+      expect(hasImportFlag([`${IMPORT_FLAG}=some-module`], 'other')).toBe(false)
 
       // Should return true when flag is in the middle of array
       expect(hasImportFlag(['--other-flag', IMPORT_FLAG, 'some-module'])).toBe(
@@ -363,13 +373,74 @@ describe('helpers', () => {
       },
     )
 
+    testIf(IMPORT_FLAG_SUPPORTED)(
+      'adds the selected ESM runner import alongside an unrelated preload',
+      () => {
+        // eslint-disable-next-line jest/no-standalone-expect
+        expect(
+          setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.TSX,
+            execArgv: [IMPORT_FLAG, 'unrelated'],
+          }).execArgv,
+        ).toEqual([IMPORT_FLAG, TsRunner.TSX, IMPORT_FLAG, 'unrelated'])
+
+        // eslint-disable-next-line jest/no-standalone-expect
+        expect(
+          setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.SWC,
+            execArgv: [IMPORT_FLAG, 'unrelated'],
+          }).execArgv,
+        ).toEqual([
+          IMPORT_FLAG,
+          '@swc-node/register/esm-register',
+          IMPORT_FLAG,
+          'unrelated',
+        ])
+
+        // eslint-disable-next-line jest/no-standalone-expect
+        expect(
+          setupTsRunner(workerTsPath, {
+            tsRunner: TsRunner.OXC,
+            execArgv: [IMPORT_FLAG, 'unrelated'],
+          }).execArgv,
+        ).toEqual([
+          IMPORT_FLAG,
+          '@oxc-node/core/register',
+          IMPORT_FLAG,
+          'unrelated',
+        ])
+      },
+    )
+
+    describe('module.register support by Node version', () => {
+      afterEach(() => {
+        setNodeVersion(NODE_VERSION)
+        jest.resetModules()
+      })
+
+      test.each([
+        ['18.18.0', false],
+        ['18.19.0', true],
+        ['19.9.0', false],
+        ['20.5.1', false],
+        ['20.6.0', true],
+        ['20.8.0', true],
+      ])('Node %s: %s', async (version, expected) => {
+        setNodeVersion(version)
+        jest.resetModules()
+        const synckit = await import('synckit')
+
+        expect(synckit.MODULE_REGISTER_SUPPORTED).toBe(expected)
+      })
+    })
+
     describe('type stripping flags by Node version', () => {
       afterEach(() => {
         setNodeVersion(NODE_VERSION)
         jest.resetModules()
       })
 
-      // `--experimental-transform-types` support is detected from the running Node,
+      // `--experimental-transform-types` support follows the running Node's flags,
       // since Node 26 removed the flag even though its version is above 22.7.
       const transformTypesFlags = process.allowedNodeEnvironmentFlags.has(
         TRANSFORM_TYPES_FLAG,
@@ -379,7 +450,7 @@ describe('helpers', () => {
 
       // https://github.com/un-ts/synckit/issues/289
       test.each<[string, boolean, string[]]>([
-        ['22.6.0', false, [STRIP_TYPES_FLAG]],
+        ['22.6.0', false, transformTypesFlags],
         ['22.17.1', false, transformTypesFlags],
         ['22.18.0', true, []],
         ['22.23.4', true, []],
