@@ -4,7 +4,7 @@ import WorkerThreads from 'node:worker_threads'
 
 import { jest } from '@jest/globals'
 
-import { type WorkerToMainMessage } from 'synckit'
+import { compareNodeVersion, type WorkerToMainMessage } from 'synckit'
 
 export const _dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -25,6 +25,10 @@ export const workerErrorPrimitivePath = path.resolve(
 )
 
 export const testIf = (condition: boolean) => (condition ? it : it.skip)
+
+export const STABLE_NO_STRIP_TYPES_SUPPORTED =
+  compareNodeVersion('24.12') >= 0 &&
+  (compareNodeVersion('25') < 0 || compareNodeVersion('25.2') >= 0)
 
 type ReceiveMessageOnPortMock = jest.Mock<
   <T>(

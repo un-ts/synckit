@@ -13,6 +13,7 @@ import { createSharedBufferView, getFlag } from '../shared.cjs'
 
 import {
   _dirname,
+  STABLE_NO_STRIP_TYPES_SUPPORTED,
   testIf,
   workerCjsPath,
   workerCjsTsPath,
@@ -28,6 +29,7 @@ import {
   NODE_VERSION,
   NO_STRIP_TYPES_FLAG,
   NO_STRIP_TYPES_FLAGS,
+  NO_STRIP_TYPES_STABLE_FLAG,
   REQUIRE_ABBR_FLAG,
   REQUIRE_FLAG,
   STRIP_TYPES_NODE_VERSION,
@@ -532,35 +534,45 @@ describe('helpers', () => {
         },
       )
 
+      const runStripProbe = (noStripTypesFlag: string) => {
+        const dir = fs.mkdtempSync(
+          path.join(os.tmpdir(), 'synckit-inherited-strip-'),
+        )
+        const probe = path.join(dir, 'probe.cjs')
+        fs.writeFileSync(
+          probe,
+          `const { createSyncFn } = require(${JSON.stringify(
+            path.join(_dirname, '../lib/index.cjs'),
+          )})
+const fn = createSyncFn(${JSON.stringify(workerTsPath)})
+process.stdout.write(String(fn(1, 0)))`,
+        )
+        try {
+          return execFileSync(process.execPath, [STRIP_TYPES_FLAG, probe], {
+            encoding: 'utf8',
+            env: {
+              ...process.env,
+              NODE_OPTIONS: noStripTypesFlag,
+            },
+          })
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true })
+        }
+      }
+
       testIf(compareNodeVersion(STRIP_TYPES_NODE_VERSION) >= 0)(
         'loads a TS worker when NODE_OPTIONS disables stripping and CLI enables it',
         () => {
-          const dir = fs.mkdtempSync(
-            path.join(os.tmpdir(), 'synckit-inherited-strip-'),
-          )
-          const probe = path.join(dir, 'probe.cjs')
-          fs.writeFileSync(
-            probe,
-            `const { createSyncFn } = require(${JSON.stringify(
-              path.join(_dirname, '../lib/index.cjs'),
-            )})
-const fn = createSyncFn(${JSON.stringify(workerTsPath)})
-process.stdout.write(String(fn(1, 0)))`,
-          )
-          try {
-            // eslint-disable-next-line jest/no-standalone-expect
-            expect(
-              execFileSync(process.execPath, [STRIP_TYPES_FLAG, probe], {
-                encoding: 'utf8',
-                env: {
-                  ...process.env,
-                  NODE_OPTIONS: NO_STRIP_TYPES_FLAG,
-                },
-              }),
-            ).toBe('1')
-          } finally {
-            fs.rmSync(dir, { recursive: true, force: true })
-          }
+          // eslint-disable-next-line jest/no-standalone-expect
+          expect(runStripProbe(NO_STRIP_TYPES_FLAG)).toBe('1')
+        },
+      )
+
+      testIf(STABLE_NO_STRIP_TYPES_SUPPORTED)(
+        'loads a TS worker when the stable NODE_OPTIONS flag disables stripping and CLI enables it',
+        () => {
+          // eslint-disable-next-line jest/no-standalone-expect
+          expect(runStripProbe(NO_STRIP_TYPES_STABLE_FLAG)).toBe('1')
         },
       )
     })

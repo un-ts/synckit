@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { jest } from '@jest/globals'
 
-import { _dirname } from './helpers.js'
+import { _dirname, STABLE_NO_STRIP_TYPES_SUPPORTED, testIf } from './helpers.js'
 import type { AsyncWorkerFn } from './types.js'
 
 import {
@@ -189,19 +189,6 @@ test(TsRunner.Node, async () => {
     }),
   ).toThrow('type stripping is disabled explicitly')
 
-  // Node 24.12+ and 25.2+ accept the stable no-strip flag
-  if (
-    compareNodeVersion('24.12') >= 0 &&
-    (compareNodeVersion('25') < 0 || compareNodeVersion('25.2') >= 0)
-  ) {
-    expect(() =>
-      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
-        tsRunner: TsRunner.Node,
-        execArgv: [NO_STRIP_TYPES_STABLE_FLAG],
-      }),
-    ).toThrow('type stripping is disabled explicitly')
-  }
-
   let syncFn = createSyncFn<AsyncWorkerFn>(workerJsPath)
 
   expect(syncFn(1)).toBe(1)
@@ -213,6 +200,21 @@ test(TsRunner.Node, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 })
+
+testIf(STABLE_NO_STRIP_TYPES_SUPPORTED)(
+  'rejects the stable --no-strip-types flag explicitly',
+  async () => {
+    const { createSyncFn } = await import('synckit')
+
+    // eslint-disable-next-line jest/no-standalone-expect
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.Node,
+        execArgv: [NO_STRIP_TYPES_STABLE_FLAG],
+      }),
+    ).toThrow('type stripping is disabled explicitly')
+  },
+)
 
 test('unknown ts runner', async () => {
   const { createSyncFn } = await import('synckit')
