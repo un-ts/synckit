@@ -69,6 +69,10 @@ export const STRIP_TYPES_BY_DEFAULT =
 
 export const STRIP_TYPES_FLAG = '--experimental-strip-types'
 export const TRANSFORM_TYPES_FLAG = '--experimental-transform-types'
+// Node 26 removed the transform flag; keep the feature floor and check the flag too.
+export const TRANSFORM_TYPES_FLAG_SUPPORTED =
+  compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0 &&
+  process.allowedNodeEnvironmentFlags.has(TRANSFORM_TYPES_FLAG)
 export const NO_STRIP_TYPES_FLAG = '--no-experimental-strip-types'
 export const NO_STRIP_TYPES_STABLE_FLAG = '--no-strip-types'
 export const NO_STRIP_TYPES_FLAGS = new Set([
@@ -108,5 +112,7 @@ export const EXPERIMENTAL_LOADER_FLAG = '--experimental-loader'
 
 export const LOADER_FLAGS = new Set([LOADER_FLAG, EXPERIMENTAL_LOADER_FLAG])
 
-// >=
-export const IMPORT_FLAG_SUPPORTED = compareNodeVersion('20.6') >= 0
+// Node 18.18 accepts `--import`, but the ESM runners need `module.register`.
+export const IMPORT_FLAG_SUPPORTED =
+  MODULE_REGISTER_SUPPORTED &&
+  process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)

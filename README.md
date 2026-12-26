@@ -99,7 +99,7 @@ On recent `Node` versions, you may select this runner to execute your worker fil
 
 As of `Node` v22.18 and v23.6, type stripping is enabled by default. On earlier supported versions, use the `--experimental-strip-types` flag. Visit the [documentation](https://nodejs.org/docs/latest/api/typescript.html#type-stripping) to learn more.
 
-Type stripping alone doesn't support [TypeScript features that need code generation](https://nodejs.org/docs/latest/api/typescript.html#typescript-features), like enums or parameter properties. To use them in a worker, add `--experimental-transform-types` to `execArgv` where supported. When type stripping isn't the default and `execArgv` has neither `--experimental-strip-types` nor `--experimental-transform-types`, `synckit` adds the supported flag automatically.
+Type stripping alone doesn't support [TypeScript features that need code generation](https://nodejs.org/docs/latest/api/typescript.html#typescript-features), like enums or parameter properties. To use them in a worker, add `--experimental-transform-types` to `execArgv` where supported (Node 22.7 through 25.x; Node 26 removed the flag). When type stripping isn't the default and `execArgv` has neither `--experimental-strip-types` nor `--experimental-transform-types`, `synckit` adds the supported flag automatically.
 
 When `synckit` detects a supported `Node` version, it will execute the worker file with the `node` runner by default. You can disable this behavior by setting `--no-strip-types` where Node supports the stable flag, or `--no-experimental-strip-types` on earlier versions, via `NODE_OPTIONS` env or cli arg.
 
