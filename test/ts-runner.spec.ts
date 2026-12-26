@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { jest } from '@jest/globals'
 
-import { _dirname, STABLE_NO_STRIP_TYPES_SUPPORTED, testIf } from './helpers.js'
+import { _dirname, testIf } from './helpers.js'
 import type { AsyncWorkerFn } from './types.js'
 
 import {
@@ -201,7 +201,7 @@ test(TsRunner.Node, async () => {
   expect(syncFn(5)).toBe(5)
 })
 
-testIf(STABLE_NO_STRIP_TYPES_SUPPORTED)(
+testIf(process.allowedNodeEnvironmentFlags.has(NO_STRIP_TYPES_STABLE_FLAG))(
   'rejects the stable --no-strip-types flag explicitly',
   async () => {
     const { createSyncFn } = await import('synckit')

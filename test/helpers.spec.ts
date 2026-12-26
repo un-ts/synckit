@@ -13,7 +13,6 @@ import { createSharedBufferView, getFlag } from '../shared.cjs'
 
 import {
   _dirname,
-  STABLE_NO_STRIP_TYPES_SUPPORTED,
   testIf,
   workerCjsPath,
   workerCjsTsPath,
@@ -568,7 +567,9 @@ process.stdout.write(String(fn(1, 0)))`,
         },
       )
 
-      testIf(STABLE_NO_STRIP_TYPES_SUPPORTED)(
+      testIf(
+        process.allowedNodeEnvironmentFlags.has(NO_STRIP_TYPES_STABLE_FLAG),
+      )(
         'loads a TS worker when the stable NODE_OPTIONS flag disables stripping and CLI enables it',
         () => {
           // eslint-disable-next-line jest/no-standalone-expect
