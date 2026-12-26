@@ -31,6 +31,8 @@ import {
   MTS_SUPPORTED,
   NO_STRIP_TYPES,
   NO_STRIP_TYPES_FLAG,
+  NO_STRIP_TYPES_FLAGS,
+  NO_STRIP_TYPES_STABLE_FLAG,
   REQUIRE_ABBR_FLAG,
   REQUIRE_FLAGS,
   STRIP_TYPES_BY_DEFAULT,
@@ -244,11 +246,13 @@ export const setupTsRunner = (
 
     const stripTypesIndex = execArgv.indexOf(STRIP_TYPES_FLAG)
     const transformTypesIndex = execArgv.indexOf(TRANSFORM_TYPES_FLAG)
-    const noStripTypesIndex = execArgv.indexOf(NO_STRIP_TYPES_FLAG)
+    const noStripTypesIndex = Math.max(
+      execArgv.indexOf(NO_STRIP_TYPES_FLAG),
+      execArgv.indexOf(NO_STRIP_TYPES_STABLE_FLAG),
+    )
 
     const execArgvNoStripTypes =
-      noStripTypesIndex > stripTypesIndex ||
-      noStripTypesIndex > transformTypesIndex
+      noStripTypesIndex > Math.max(stripTypesIndex, transformTypesIndex)
 
     const noStripTypes =
       execArgvNoStripTypes ||
@@ -289,7 +293,7 @@ export const setupTsRunner = (
           !execArgv.includes(TRANSFORM_TYPES_FLAG) &&
           !NODE_OPTIONS.includes(STRIP_TYPES_FLAG) &&
           !NODE_OPTIONS.includes(TRANSFORM_TYPES_FLAG) &&
-          (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAG))
+          (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAGS))
         ) {
           execArgv = [
             STRIP_TYPES_BY_DEFAULT ||
