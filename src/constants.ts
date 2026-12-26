@@ -47,9 +47,6 @@ export const MODULE_REGISTER_SUPPORTED =
 // https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping
 export const STRIP_TYPES_NODE_VERSION = '22.6'
 
-// https://nodejs.org/docs/latest-v23.x/api/typescript.html#modules-typescript
-export const TRANSFORM_TYPES_NODE_VERSION = '22.7'
-
 // https://nodejs.org/docs/latest-v22.x/api/process.html#processfeaturestypescript
 export const FEATURE_TYPESCRIPT_NODE_VERSION = '22.10'
 
@@ -69,9 +66,8 @@ export const STRIP_TYPES_BY_DEFAULT =
 
 export const STRIP_TYPES_FLAG = '--experimental-strip-types'
 export const TRANSFORM_TYPES_FLAG = '--experimental-transform-types'
-// Node 26 removed the transform flag; keep the feature floor and check the flag too.
+// Node 26 removed the transform flag; the running Node is the source of truth.
 export const TRANSFORM_TYPES_FLAG_SUPPORTED =
-  compareNodeVersion(TRANSFORM_TYPES_NODE_VERSION) >= 0 &&
   process.allowedNodeEnvironmentFlags.has(TRANSFORM_TYPES_FLAG)
 export const NO_STRIP_TYPES_FLAG = '--no-experimental-strip-types'
 export const NO_STRIP_TYPES_STABLE_FLAG = '--no-strip-types'
