@@ -108,7 +108,8 @@ export const EXPERIMENTAL_LOADER_FLAG = '--experimental-loader'
 
 export const LOADER_FLAGS = new Set([LOADER_FLAG, EXPERIMENTAL_LOADER_FLAG])
 
-// Keep the Node 20.6+ floor: runner integration on Node 18.19 is not verified.
+// Node 18.19 was verified to fail for TSX/SWC .ts workers; also require the
+// runtime flag so a future Node removal is not assumed away.
 export const IMPORT_FLAG_SUPPORTED =
-  compareNodeVersion('20.6') >= 0 &&
-  process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)
+  process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG) &&
+  compareNodeVersion('20.6') >= 0

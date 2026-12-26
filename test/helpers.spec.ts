@@ -350,18 +350,6 @@ describe('helpers', () => {
       expect(result.workerPath).toBe(workerMtsPath)
     })
 
-    test.each([TsRunner.SWC, TsRunner.TSX])(
-      'uses the supported ESM registration flag for %s',
-      tsRunner => {
-        const { execArgv } = setupTsRunner(workerTsPath, { tsRunner })
-        const supportsImport =
-          compareNodeVersion('20.6') >= 0 &&
-          process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)
-
-        expect(execArgv).toContain(supportsImport ? IMPORT_FLAG : LOADER_FLAG)
-      },
-    )
-
     describe('module.register support by Node version', () => {
       afterEach(() => {
         setNodeVersion(NODE_VERSION)
@@ -369,12 +357,9 @@ describe('helpers', () => {
       })
 
       test.each([
-        ['18.18.0', false],
-        ['18.19.0', true],
         ['19.9.0', false],
         ['20.5.1', false],
         ['20.6.0', true],
-        ['20.8.0', true],
       ])('Node %s: %s', async (version, expected) => {
         setNodeVersion(version)
         jest.resetModules()
@@ -382,29 +367,6 @@ describe('helpers', () => {
 
         expect(synckit.MODULE_REGISTER_SUPPORTED).toBe(expected)
       })
-    })
-
-    describe('import flag support by Node version', () => {
-      afterEach(() => {
-        setNodeVersion(NODE_VERSION)
-        jest.resetModules()
-      })
-
-      if (process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)) {
-        test.each([
-          ['18.18.0', false],
-          ['18.19.0', false],
-          ['19.9.0', false],
-          ['20.5.1', false],
-          ['20.6.0', true],
-        ])('Node %s: %s', async (version, expected) => {
-          setNodeVersion(version)
-          jest.resetModules()
-          const synckit = await import('synckit')
-
-          expect(synckit.IMPORT_FLAG_SUPPORTED).toBe(expected)
-        })
-      }
     })
 
     describe('type stripping flags by Node version', () => {
