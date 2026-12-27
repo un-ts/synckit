@@ -172,6 +172,9 @@ const isTsxImportSupported = () =>
     (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
     compareNodeVersion('25.1') >= 0)
 
+const IMPORT_ENTRY_SUPPORTED =
+  IMPORT_FLAG_SUPPORTED && MODULE_REGISTER_SUPPORTED
+
 /**
  * The PnP API's own path, or `undefined` when this process does not run under PnP.
  *
@@ -374,7 +377,7 @@ export const setupTsRunner = (
       case TsRunner.SWC: {
         if (tsUseEsm) {
           // @swc-node/register's esm-register uses `module.register`.
-          if (IMPORT_FLAG_SUPPORTED && MODULE_REGISTER_SUPPORTED) {
+          if (IMPORT_ENTRY_SUPPORTED) {
             if (!hasImportFlag(execArgv)) {
               execArgv = [
                 IMPORT_FLAG,
@@ -400,10 +403,9 @@ export const setupTsRunner = (
       }
       // https://tsx.is/dev-api/node-cli#node-js-cli
       case TsRunner.TSX: {
-        // tsx only uses synchronous `registerHooks` on these Node lines. Older
-        // releases register hooks asynchronously, which misses a worker's first
-        // `.ts` entry.
-        if (isTsxImportSupported()) {
+        // Use the import entry when Node supports both `--import` and
+        // `module.register`; otherwise fall back to the legacy loader.
+        if (IMPORT_ENTRY_SUPPORTED) {
           if (!execArgv.includes(IMPORT_FLAG)) {
             execArgv = [IMPORT_FLAG, TsRunner.TSX, ...execArgv]
           }
