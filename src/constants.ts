@@ -30,16 +30,6 @@ const SYNCKIT_EXEC_ARGV = getEnv('SYNCKIT_EXEC_ARGV')
 const SYNCKIT_TIMEOUT = getEnv('SYNCKIT_TIMEOUT')
 const SYNCKIT_TS_RUNNER = getEnv('SYNCKIT_TS_RUNNER')
 
-// https://github.com/privatenumber/tsx/issues/354
-export const TS_ESM_PARTIAL_SUPPORTED =
-  // >=
-  compareNodeVersion('16') >= 0 &&
-  // <
-  compareNodeVersion('18.19') < 0
-
-// >=, `module.register` is required
-export const MTS_SUPPORTED = compareNodeVersion('20.8') >= 0
-
 // Detect the API directly: Node 19.x and 20.0–20.5 accept `--import` but lack
 // `module.register`.
 export const MODULE_REGISTER_SUPPORTED =

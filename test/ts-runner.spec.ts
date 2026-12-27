@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { jest } from '@jest/globals'
 
-import { _dirname, testIf } from './helpers.js'
+import { _dirname, testIf, TS_ESM_PARTIAL_SUPPORTED } from './helpers.js'
 import type { AsyncWorkerFn } from './types.js'
 
 import {
@@ -14,8 +14,6 @@ import {
   NO_STRIP_TYPES_FLAG,
   NO_STRIP_TYPES_STABLE_FLAG,
   compareNodeVersion,
-  TS_ESM_PARTIAL_SUPPORTED,
-  MTS_SUPPORTED,
 } from 'synckit'
 
 beforeEach(() => {
@@ -26,6 +24,8 @@ const workerJsPath = path.resolve(_dirname, 'worker-js')
 const workerMjsPath = path.resolve(_dirname, 'worker.mjs')
 const workerMtsPath = path.resolve(_dirname, 'worker-mts.mjs')
 const workerEnumPath = path.resolve(_dirname, 'worker-enum.ts')
+
+const MTS_SUPPORTED = compareNodeVersion('20.8') >= 0
 
 // Real worker runs are gated only on Node lines where tsx itself supports a
 // TypeScript worker entry; other lines are upstream-unsupported.
