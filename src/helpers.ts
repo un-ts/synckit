@@ -166,18 +166,6 @@ export const hasImportFlag = (execArgv: string[]) =>
 export const hasLoaderFlag = (execArgv: string[]) =>
   execArgv.some(execArg => LOADER_FLAGS.has(execArg))
 
-// @swc-node/register's esm-register uses `module.register`.
-const SWC_IMPORT_SUPPORTED = IMPORT_FLAG_SUPPORTED && MODULE_REGISTER_SUPPORTED
-
-// tsx only uses synchronous `registerHooks` on these Node lines. Older
-// releases register hooks asynchronously, which misses a worker's first `.ts`
-// entry.
-const TSX_IMPORT_SUPPORTED =
-  IMPORT_FLAG_SUPPORTED &&
-  ((compareNodeVersion('22.22.3') >= 0 && compareNodeVersion('23') < 0) ||
-    (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
-    compareNodeVersion('25.1') >= 0)
-
 /**
  * The PnP API's own path, or `undefined` when this process does not run under PnP.
  *
@@ -375,7 +363,8 @@ export const setupTsRunner = (
       // https://github.com/swc-project/swc-node#usage
       case TsRunner.SWC: {
         if (tsUseEsm) {
-          if (SWC_IMPORT_SUPPORTED) {
+          // @swc-node/register's esm-register uses `module.register`.
+          if (IMPORT_FLAG_SUPPORTED && MODULE_REGISTER_SUPPORTED) {
             if (!hasImportFlag(execArgv)) {
               execArgv = [
                 IMPORT_FLAG,
@@ -401,7 +390,17 @@ export const setupTsRunner = (
       }
       // https://tsx.is/dev-api/node-cli#node-js-cli
       case TsRunner.TSX: {
-        if (TSX_IMPORT_SUPPORTED) {
+        // tsx only uses synchronous `registerHooks` on these Node lines. Older
+        // releases register hooks asynchronously, which misses a worker's first
+        // `.ts` entry.
+        if (
+          IMPORT_FLAG_SUPPORTED &&
+          ((compareNodeVersion('22.22.3') >= 0 &&
+            compareNodeVersion('23') < 0) ||
+            (compareNodeVersion('24.11.1') >= 0 &&
+              compareNodeVersion('25') < 0) ||
+            compareNodeVersion('25.1') >= 0)
+        ) {
           if (!execArgv.includes(IMPORT_FLAG)) {
             execArgv = [IMPORT_FLAG, TsRunner.TSX, ...execArgv]
           }
