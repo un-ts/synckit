@@ -28,7 +28,6 @@ import {
   IMPORT_FLAG_SUPPORTED,
   LOADER_FLAG,
   LOADER_FLAGS,
-  MTS_SUPPORTED,
   MODULE_REGISTER_SUPPORTED,
   NO_STRIP_TYPES,
   NO_STRIP_TYPES_FLAG,
@@ -41,7 +40,6 @@ import {
   STRIP_TYPES_NODE_VERSION,
   TRANSFORM_TYPES_FLAG,
   TRANSFORM_TYPES_FLAG_SUPPORTED,
-  TS_ESM_PARTIAL_SUPPORTED,
   TsRunner,
 } from './constants.js'
 import type {
@@ -165,12 +163,6 @@ export const hasImportFlag = (execArgv: string[]) =>
 
 export const hasLoaderFlag = (execArgv: string[]) =>
   execArgv.some(execArg => LOADER_FLAGS.has(execArg))
-
-const isTsxImportSupported = () =>
-  IMPORT_FLAG_SUPPORTED &&
-  ((compareNodeVersion('22.22.3') >= 0 && compareNodeVersion('23') < 0) ||
-    (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
-    compareNodeVersion('25.1') >= 0)
 
 const IMPORT_ENTRY_SUPPORTED =
   IMPORT_FLAG_SUPPORTED && MODULE_REGISTER_SUPPORTED
@@ -516,7 +508,7 @@ const workerPreload = path.resolve(_dirname, '../register.cjs')
  * @throws {Error} If internal synchronization fails or if the message
  *   identifier does not match the expected value.
  */
-export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( // eslint-disable-line sonarjs/cognitive-complexity
+export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>(
   workerPath: string,
   options: SynckitOptions = {},
 ) {
@@ -534,7 +526,6 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
 
   const {
     isTs,
-    ext,
     tsUseEsm,
     tsRunner: finalTsRunner,
     workerPath: finalWorkerPath,
@@ -543,28 +534,6 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   } = setupTsRunner(workerPath, { execArgv, tsRunner })
 
   const workerPathUrl = pathToFileURL(finalWorkerPath)
-
-  if (/\.[cm]ts$/.test(finalWorkerPath)) {
-    const isTsxSupported =
-      !tsUseEsm || TS_ESM_PARTIAL_SUPPORTED || isTsxImportSupported()
-    const unsupportedRunner =
-      finalTsRunner === TsRunner.EsbuildRegister ||
-      finalTsRunner === TsRunner.EsbuildRunner ||
-      (!isTsxSupported && finalTsRunner === TsRunner.TSX) ||
-      ((finalTsRunner === TsRunner.OXC || finalTsRunner === TsRunner.SWC) &&
-        (TS_ESM_PARTIAL_SUPPORTED || (tsUseEsm && !MTS_SUPPORTED)))
-
-    if (unsupportedRunner) {
-      throw new Error(
-        `${finalTsRunner} is not supported for ${ext} files yet` +
-          /* istanbul ignore next */ (isTsxSupported
-            ? ', you can try [tsx](https://github.com/esbuild-kit/tsx) instead'
-            : MTS_SUPPORTED
-              ? ', you can try [oxc](https://github.com/oxc-project/oxc-node) or [swc](https://github.com/swc-project/swc-node/tree/master/packages/register) instead'
-              : ''),
-      )
-    }
-  }
 
   const sharedBufferView = createSharedBufferView()
 
