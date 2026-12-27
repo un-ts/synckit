@@ -166,6 +166,12 @@ export const hasImportFlag = (execArgv: string[]) =>
 export const hasLoaderFlag = (execArgv: string[]) =>
   execArgv.some(execArg => LOADER_FLAGS.has(execArg))
 
+const isTsxImportSupported = () =>
+  IMPORT_FLAG_SUPPORTED &&
+  ((compareNodeVersion('22.22.3') >= 0 && compareNodeVersion('23') < 0) ||
+    (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
+    compareNodeVersion('25.1') >= 0)
+
 /**
  * The PnP API's own path, or `undefined` when this process does not run under PnP.
  *
@@ -393,14 +399,7 @@ export const setupTsRunner = (
         // tsx only uses synchronous `registerHooks` on these Node lines. Older
         // releases register hooks asynchronously, which misses a worker's first
         // `.ts` entry.
-        if (
-          IMPORT_FLAG_SUPPORTED &&
-          ((compareNodeVersion('22.22.3') >= 0 &&
-            compareNodeVersion('23') < 0) ||
-            (compareNodeVersion('24.11.1') >= 0 &&
-              compareNodeVersion('25') < 0) ||
-            compareNodeVersion('25.1') >= 0)
-        ) {
+        if (isTsxImportSupported()) {
           if (!execArgv.includes(IMPORT_FLAG)) {
             execArgv = [IMPORT_FLAG, TsRunner.TSX, ...execArgv]
           }
@@ -540,7 +539,8 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   const workerPathUrl = pathToFileURL(finalWorkerPath)
 
   if (/\.[cm]ts$/.test(finalWorkerPath)) {
-    const isTsxSupported = !tsUseEsm || TS_ESM_PARTIAL_SUPPORTED
+    const isTsxSupported =
+      !tsUseEsm || TS_ESM_PARTIAL_SUPPORTED || isTsxImportSupported()
     /* istanbul ignore if */
     if (!finalTsRunner) {
       throw new Error('No ts runner specified, ts worker path is not supported')

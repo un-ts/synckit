@@ -35,6 +35,8 @@ const canRunTsxEnumWorker =
   (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
   compareNodeVersion('25.1') >= 0
 
+const canRunTsxMtsWorker = TS_ESM_PARTIAL_SUPPORTED || canRunTsxEnumWorker
+
 test(TsRunner.EsbuildRegister, async () => {
   const { createSyncFn } = await import('synckit')
 
@@ -163,7 +165,7 @@ test(TsRunner.TSX, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 
-  if (TS_ESM_PARTIAL_SUPPORTED) {
+  if (canRunTsxMtsWorker) {
     syncFn = createSyncFn<AsyncWorkerFn>(workerMtsPath, {
       tsRunner: TsRunner.TSX,
     })
