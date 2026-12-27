@@ -4,7 +4,7 @@ import WorkerThreads from 'node:worker_threads'
 
 import { jest } from '@jest/globals'
 
-import { type WorkerToMainMessage, compareNodeVersion } from 'synckit'
+import { type WorkerToMainMessage } from 'synckit'
 
 export const _dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -25,9 +25,6 @@ export const workerErrorPrimitivePath = path.resolve(
 )
 
 export const testIf = (condition: boolean) => (condition ? it : it.skip)
-
-export const TS_ESM_PARTIAL_SUPPORTED =
-  compareNodeVersion('16') >= 0 && compareNodeVersion('18.19') < 0
 
 type ReceiveMessageOnPortMock = jest.Mock<
   <T>(

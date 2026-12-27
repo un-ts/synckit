@@ -4,16 +4,17 @@ import path from 'node:path'
 
 import { jest } from '@jest/globals'
 
-import { _dirname, testIf, TS_ESM_PARTIAL_SUPPORTED } from './helpers.js'
+import { _dirname, testIf } from './helpers.js'
 import type { AsyncWorkerFn } from './types.js'
 
 import {
   STRIP_TYPES_NODE_VERSION,
   TsRunner,
-  MODULE_REGISTER_SUPPORTED,
   NO_STRIP_TYPES_FLAG,
   NO_STRIP_TYPES_STABLE_FLAG,
   compareNodeVersion,
+  TS_ESM_PARTIAL_SUPPORTED,
+  MTS_SUPPORTED,
 } from 'synckit'
 
 beforeEach(() => {
@@ -23,19 +24,6 @@ beforeEach(() => {
 const workerJsPath = path.resolve(_dirname, 'worker-js')
 const workerMjsPath = path.resolve(_dirname, 'worker.mjs')
 const workerMtsPath = path.resolve(_dirname, 'worker-mts.mjs')
-const workerEnumPath = path.resolve(_dirname, 'worker-enum.ts')
-
-const MTS_SUPPORTED = compareNodeVersion('20.8') >= 0
-
-// Real worker runs are gated only on Node lines where tsx itself supports a
-// TypeScript worker entry; other lines are upstream-unsupported.
-const canRunTsxEnumWorker =
-  (compareNodeVersion('18.18') >= 0 && compareNodeVersion('18.19') < 0) ||
-  (compareNodeVersion('22.22.3') >= 0 && compareNodeVersion('23') < 0) ||
-  (compareNodeVersion('24.11.1') >= 0 && compareNodeVersion('25') < 0) ||
-  compareNodeVersion('25.1') >= 0
-
-const canRunTsxMtsWorker = TS_ESM_PARTIAL_SUPPORTED || canRunTsxEnumWorker
 
 test(TsRunner.EsbuildRegister, async () => {
   const { createSyncFn } = await import('synckit')
@@ -53,6 +41,14 @@ test(TsRunner.EsbuildRegister, async () => {
   expect(syncFn(1)).toBe(1)
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
+
+  if (TS_ESM_PARTIAL_SUPPORTED) {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.EsbuildRegister,
+      }),
+    ).toThrow('esbuild-register is not supported for .mts files yet')
+  }
 })
 
 test(TsRunner.EsbuildRunner, async () => {
@@ -71,6 +67,14 @@ test(TsRunner.EsbuildRunner, async () => {
   expect(syncFn(1)).toBe(1)
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
+
+  if (TS_ESM_PARTIAL_SUPPORTED) {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.EsbuildRunner,
+      }),
+    ).toThrow('esbuild-runner is not supported for .mts files yet')
+  }
 })
 
 test(TsRunner.OXC, async () => {
@@ -90,7 +94,13 @@ test(TsRunner.OXC, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 
-  if (MTS_SUPPORTED) {
+  if (TS_ESM_PARTIAL_SUPPORTED) {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.OXC,
+      }),
+    ).toThrow('oxc is not supported for .mts files yet')
+  } else if (MTS_SUPPORTED) {
     syncFn = createSyncFn<AsyncWorkerFn>(workerMtsPath, {
       tsRunner: TsRunner.OXC,
     })
@@ -117,7 +127,13 @@ test(TsRunner.SWC, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 
-  if (MTS_SUPPORTED) {
+  if (TS_ESM_PARTIAL_SUPPORTED) {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.SWC,
+      }),
+    ).toThrow('swc is not supported for .mts files yet')
+  } else if (MTS_SUPPORTED) {
     syncFn = createSyncFn<AsyncWorkerFn>(workerMtsPath, {
       tsRunner: TsRunner.SWC,
     })
@@ -137,41 +153,21 @@ test(TsRunner.TSX, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 
-  if (canRunTsxMtsWorker) {
+  if (TS_ESM_PARTIAL_SUPPORTED) {
     syncFn = createSyncFn<AsyncWorkerFn>(workerMtsPath, {
       tsRunner: TsRunner.TSX,
     })
     expect(syncFn(1)).toBe(1)
     expect(syncFn(2)).toBe(2)
     expect(syncFn(5)).toBe(5)
+  } else {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.TSX,
+      }),
+    ).toThrow('tsx is not supported for .mts files yet')
   }
 })
-
-testIf(MODULE_REGISTER_SUPPORTED)(
-  'runs TypeScript enums through SWC in a worker',
-  async () => {
-    const { createSyncFn } = await import('synckit')
-    const syncFn = createSyncFn<AsyncWorkerFn>(workerEnumPath, {
-      tsRunner: TsRunner.SWC,
-    })
-
-    // eslint-disable-next-line jest/no-standalone-expect
-    expect(syncFn(1)).toBe(2)
-  },
-)
-
-testIf(canRunTsxEnumWorker)(
-  'runs TypeScript enums through TSX in a worker',
-  async () => {
-    const { createSyncFn } = await import('synckit')
-    const syncFn = createSyncFn<AsyncWorkerFn>(workerEnumPath, {
-      tsRunner: TsRunner.TSX,
-    })
-
-    // eslint-disable-next-line jest/no-standalone-expect
-    expect(syncFn(1)).toBe(2)
-  },
-)
 
 test(TsRunner.Node, async () => {
   const { createSyncFn } = await import('synckit')

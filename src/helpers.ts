@@ -28,7 +28,7 @@ import {
   IMPORT_FLAG_SUPPORTED,
   LOADER_FLAG,
   LOADER_FLAGS,
-  MODULE_REGISTER_SUPPORTED,
+  MTS_SUPPORTED,
   NO_STRIP_TYPES,
   NO_STRIP_TYPES_FLAG,
   NO_STRIP_TYPES_FLAGS,
@@ -40,6 +40,7 @@ import {
   STRIP_TYPES_NODE_VERSION,
   TRANSFORM_TYPES_FLAG,
   TRANSFORM_TYPES_FLAG_SUPPORTED,
+  TS_ESM_PARTIAL_SUPPORTED,
   TsRunner,
 } from './constants.js'
 import type {
@@ -164,9 +165,6 @@ export const hasImportFlag = (execArgv: string[]) =>
 export const hasLoaderFlag = (execArgv: string[]) =>
   execArgv.some(execArg => LOADER_FLAGS.has(execArg))
 
-const IMPORT_ENTRY_SUPPORTED =
-  IMPORT_FLAG_SUPPORTED && MODULE_REGISTER_SUPPORTED
-
 /**
  * The PnP API's own path, or `undefined` when this process does not run under PnP.
  *
@@ -274,10 +272,6 @@ export const setupTsRunner = (
       }
     }
 
-    if (tsRunner == null) {
-      throw new Error('No ts runner specified, ts worker path is not supported')
-    }
-
     switch (tsRunner) {
       case TsRunner.Bun: {
         break
@@ -302,9 +296,7 @@ export const setupTsRunner = (
           (!STRIP_TYPES_BY_DEFAULT || hasFlag(NO_STRIP_TYPES_FLAGS))
         ) {
           execArgv = [
-            STRIP_TYPES_BY_DEFAULT ||
-            // <
-            !TRANSFORM_TYPES_FLAG_SUPPORTED
+            STRIP_TYPES_BY_DEFAULT || !TRANSFORM_TYPES_FLAG_SUPPORTED
               ? STRIP_TYPES_FLAG
               : TRANSFORM_TYPES_FLAG,
             ...execArgv,
@@ -368,8 +360,7 @@ export const setupTsRunner = (
       // https://github.com/swc-project/swc-node#usage
       case TsRunner.SWC: {
         if (tsUseEsm) {
-          // @swc-node/register's esm-register uses `module.register`.
-          if (IMPORT_ENTRY_SUPPORTED) {
+          if (IMPORT_FLAG_SUPPORTED) {
             if (!hasImportFlag(execArgv)) {
               execArgv = [
                 IMPORT_FLAG,
@@ -395,9 +386,7 @@ export const setupTsRunner = (
       }
       // https://tsx.is/dev-api/node-cli#node-js-cli
       case TsRunner.TSX: {
-        // Use the import entry when Node supports both `--import` and
-        // `module.register`; otherwise fall back to the legacy loader.
-        if (IMPORT_ENTRY_SUPPORTED) {
+        if (IMPORT_FLAG_SUPPORTED) {
           if (!execArgv.includes(IMPORT_FLAG)) {
             execArgv = [IMPORT_FLAG, TsRunner.TSX, ...execArgv]
           }
@@ -508,7 +497,7 @@ const workerPreload = path.resolve(_dirname, '../register.cjs')
  * @throws {Error} If internal synchronization fails or if the message
  *   identifier does not match the expected value.
  */
-export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>(
+export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( // eslint-disable-line sonarjs/cognitive-complexity
   workerPath: string,
   options: SynckitOptions = {},
 ) {
@@ -526,6 +515,7 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>(
 
   const {
     isTs,
+    ext,
     tsUseEsm,
     tsRunner: finalTsRunner,
     workerPath: finalWorkerPath,
@@ -534,6 +524,40 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>(
   } = setupTsRunner(workerPath, { execArgv, tsRunner })
 
   const workerPathUrl = pathToFileURL(finalWorkerPath)
+
+  if (/\.[cm]ts$/.test(finalWorkerPath)) {
+    const isTsxSupported = !tsUseEsm || TS_ESM_PARTIAL_SUPPORTED
+    /* istanbul ignore if */
+    if (!finalTsRunner) {
+      throw new Error('No ts runner specified, ts worker path is not supported')
+    } /* istanbul ignore if */ else if (
+      (
+        [
+          // https://github.com/egoist/esbuild-register/issues/96
+          TsRunner.EsbuildRegister,
+          // https://github.com/folke/esbuild-runner/issues/67
+          TsRunner.EsbuildRunner,
+          ...(TS_ESM_PARTIAL_SUPPORTED
+            ? [
+                TsRunner.OXC,
+                // https://github.com/swc-project/swc-node/issues/667
+                TsRunner.SWC,
+              ]
+            : []),
+          .../* istanbul ignore next */ (isTsxSupported ? [] : [TsRunner.TSX]),
+        ] as TsRunner[]
+      ).includes(finalTsRunner)
+    ) {
+      throw new Error(
+        `${finalTsRunner} is not supported for ${ext} files yet` +
+          /* istanbul ignore next */ (isTsxSupported
+            ? ', you can try [tsx](https://github.com/esbuild-kit/tsx) instead'
+            : MTS_SUPPORTED
+              ? ', you can try [oxc](https://github.com/oxc-project/oxc-node) or [swc](https://github.com/swc-project/swc-node/tree/master/packages/register) instead'
+              : ''),
+      )
+    }
+  }
 
   const sharedBufferView = createSharedBufferView()
 

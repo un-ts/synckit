@@ -1,5 +1,3 @@
-import * as nodeModule from 'node:module'
-
 import { getEnv } from '../shared.cjs'
 
 import { compareNodeVersion, hasFlag } from './common.js'
@@ -30,10 +28,21 @@ const SYNCKIT_EXEC_ARGV = getEnv('SYNCKIT_EXEC_ARGV')
 const SYNCKIT_TIMEOUT = getEnv('SYNCKIT_TIMEOUT')
 const SYNCKIT_TS_RUNNER = getEnv('SYNCKIT_TS_RUNNER')
 
-// Detect the API directly: Node 19.x and 20.0–20.5 accept `--import` but lack
-// `module.register`.
+// https://github.com/privatenumber/tsx/issues/354
+export const TS_ESM_PARTIAL_SUPPORTED =
+  // >=
+  compareNodeVersion('16') >= 0 &&
+  // <
+  compareNodeVersion('18.19') < 0
+
+// >=, `module.register` is required
+export const MTS_SUPPORTED = compareNodeVersion('20.8') >= 0
+
+// https://nodejs.org/api/module.html#moduleregisterspecifier-parenturl-options
 export const MODULE_REGISTER_SUPPORTED =
-  typeof nodeModule.register === 'function'
+  MTS_SUPPORTED ||
+  // >=
+  compareNodeVersion('18.19') >= 0
 
 // https://nodejs.org/docs/latest-v22.x/api/typescript.html#type-stripping
 export const STRIP_TYPES_NODE_VERSION = '22.6'
@@ -99,6 +108,5 @@ export const EXPERIMENTAL_LOADER_FLAG = '--experimental-loader'
 
 export const LOADER_FLAGS = new Set([LOADER_FLAG, EXPERIMENTAL_LOADER_FLAG])
 
-// Node allows `--import`; whether a runner can use it is a per-runner decision.
-export const IMPORT_FLAG_SUPPORTED =
-  process.allowedNodeEnvironmentFlags.has(IMPORT_FLAG)
+// >=
+export const IMPORT_FLAG_SUPPORTED = compareNodeVersion('20.6') >= 0

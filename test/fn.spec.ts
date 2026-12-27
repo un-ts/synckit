@@ -15,11 +15,14 @@ import {
   workerJsAsTsPath,
   workerMjsPath,
   workerNoExtAsJsPath,
-  TS_ESM_PARTIAL_SUPPORTED,
 } from './helpers.js'
 import type { AsyncWorkerFn } from './types.js'
 
-import { type StdioChunk, createSyncFn } from 'synckit'
+import {
+  type StdioChunk,
+  TS_ESM_PARTIAL_SUPPORTED,
+  createSyncFn,
+} from 'synckit'
 
 const { SYNCKIT_TIMEOUT } = process.env
 
