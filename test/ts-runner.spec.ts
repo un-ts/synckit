@@ -106,19 +106,19 @@ test(TsRunner.OXC, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 
-  if (TS_ESM_PARTIAL_SUPPORTED) {
-    expect(() =>
-      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
-        tsRunner: TsRunner.OXC,
-      }),
-    ).toThrow('oxc is not supported for .mts files yet')
-  } else if (MTS_SUPPORTED) {
+  if (MTS_SUPPORTED) {
     syncFn = createSyncFn<AsyncWorkerFn>(workerMtsPath, {
       tsRunner: TsRunner.OXC,
     })
     expect(syncFn(1)).toBe(1)
     expect(syncFn(2)).toBe(2)
     expect(syncFn(5)).toBe(5)
+  } else {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.OXC,
+      }),
+    ).toThrow('oxc is not supported for .mts files yet')
   }
 })
 
@@ -139,19 +139,19 @@ test(TsRunner.SWC, async () => {
   expect(syncFn(2)).toBe(2)
   expect(syncFn(5)).toBe(5)
 
-  if (TS_ESM_PARTIAL_SUPPORTED) {
-    expect(() =>
-      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
-        tsRunner: TsRunner.SWC,
-      }),
-    ).toThrow('swc is not supported for .mts files yet')
-  } else if (MTS_SUPPORTED) {
+  if (MTS_SUPPORTED) {
     syncFn = createSyncFn<AsyncWorkerFn>(workerMtsPath, {
       tsRunner: TsRunner.SWC,
     })
     expect(syncFn(1)).toBe(1)
     expect(syncFn(2)).toBe(2)
     expect(syncFn(5)).toBe(5)
+  } else {
+    expect(() =>
+      createSyncFn<AsyncWorkerFn>(workerMtsPath, {
+        tsRunner: TsRunner.SWC,
+      }),
+    ).toThrow('swc is not supported for .mts files yet')
   }
 })
 

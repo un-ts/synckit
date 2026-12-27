@@ -279,6 +279,10 @@ export const setupTsRunner = (
       }
     }
 
+    if (tsRunner == null) {
+      throw new Error('No ts runner specified, ts worker path is not supported')
+    }
+
     switch (tsRunner) {
       case TsRunner.Bun: {
         break
@@ -541,27 +545,14 @@ export function startWorkerThread<T extends AnyFn, R = Awaited<ReturnType<T>>>( 
   if (/\.[cm]ts$/.test(finalWorkerPath)) {
     const isTsxSupported =
       !tsUseEsm || TS_ESM_PARTIAL_SUPPORTED || isTsxImportSupported()
-    /* istanbul ignore if */
-    if (!finalTsRunner) {
-      throw new Error('No ts runner specified, ts worker path is not supported')
-    } /* istanbul ignore if */ else if (
-      (
-        [
-          // https://github.com/egoist/esbuild-register/issues/96
-          TsRunner.EsbuildRegister,
-          // https://github.com/folke/esbuild-runner/issues/67
-          TsRunner.EsbuildRunner,
-          ...(TS_ESM_PARTIAL_SUPPORTED
-            ? [
-                TsRunner.OXC,
-                // https://github.com/swc-project/swc-node/issues/667
-                TsRunner.SWC,
-              ]
-            : []),
-          .../* istanbul ignore next */ (isTsxSupported ? [] : [TsRunner.TSX]),
-        ] as TsRunner[]
-      ).includes(finalTsRunner)
-    ) {
+    const unsupportedRunner =
+      finalTsRunner === TsRunner.EsbuildRegister ||
+      finalTsRunner === TsRunner.EsbuildRunner ||
+      (!isTsxSupported && finalTsRunner === TsRunner.TSX) ||
+      ((finalTsRunner === TsRunner.OXC || finalTsRunner === TsRunner.SWC) &&
+        (TS_ESM_PARTIAL_SUPPORTED || (tsUseEsm && !MTS_SUPPORTED)))
+
+    if (unsupportedRunner) {
       throw new Error(
         `${finalTsRunner} is not supported for ${ext} files yet` +
           /* istanbul ignore next */ (isTsxSupported
