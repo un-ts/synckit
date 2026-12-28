@@ -24,6 +24,7 @@ import {
 
 import {
   IMPORT_FLAG,
+  IMPORT_FLAG_SUPPORTED,
   LOADER_FLAG,
   NODE_VERSION,
   NO_STRIP_TYPES_FLAG,
@@ -587,11 +588,18 @@ process.stdout.write(String(fn(1, 0)))`,
       expect(execArgv).toContain('@oxc-node/core/register')
     })
 
+    // both use `--loader` instead where `--import` is not supported
+    const swcAndTsx: Array<[TsRunner, string]> = IMPORT_FLAG_SUPPORTED
+      ? [
+          [TsRunner.SWC, '@swc-node/register/esm-register'],
+          [TsRunner.TSX, TsRunner.TSX],
+        ]
+      : []
+
     // https://github.com/un-ts/synckit/issues/307
     test.each<[TsRunner, string]>([
       [TsRunner.OXC, '@oxc-node/core/register'],
-      [TsRunner.SWC, '@swc-node/register/esm-register'],
-      [TsRunner.TSX, TsRunner.TSX],
+      ...swcAndTsx,
     ])('adds the %s import next to an unrelated one', (tsRunner, specifier) => {
       const { execArgv } = setupTsRunner(workerTsPath, {
         tsRunner,
@@ -608,8 +616,7 @@ process.stdout.write(String(fn(1, 0)))`,
 
     test.each<[TsRunner, string]>([
       [TsRunner.OXC, '@oxc-node/core/register'],
-      [TsRunner.SWC, '@swc-node/register/esm-register'],
-      [TsRunner.TSX, TsRunner.TSX],
+      ...swcAndTsx,
     ])('keeps the %s import the caller already gave', (tsRunner, specifier) => {
       const execArgv = [IMPORT_FLAG, specifier]
 
@@ -626,8 +633,7 @@ process.stdout.write(String(fn(1, 0)))`,
 
     test.each<[TsRunner, string]>([
       [TsRunner.OXC, '@oxc-node/core/register'],
-      [TsRunner.SWC, '@swc-node/register/esm-register'],
-      [TsRunner.TSX, TsRunner.TSX],
+      ...swcAndTsx,
     ])(
       'adds the %s import when only the parent process has it',
       (tsRunner, specifier) => {
