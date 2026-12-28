@@ -14,6 +14,7 @@ import {
   NODE_OPTIONS,
   NOTIFY_INDEX,
   createSharedBufferView,
+  flagValues,
   getEnv,
   getFlag,
   getFlagValues,
@@ -159,8 +160,11 @@ const noteEmptyRead = (
 export const hasRequireFlag = (execArgv: string[]) =>
   execArgv.some(execArg => REQUIRE_FLAGS.has(execArg))
 
-export const hasImportFlag = (execArgv: string[]) =>
-  execArgv.includes(IMPORT_FLAG)
+// not `getFlag`: a worker given its own `execArgv` does not inherit the parent's
+export const hasImportFlag = (execArgv: string[], specifier?: string) =>
+  flagValues(IMPORT_FLAG, execArgv).some(
+    value => specifier == null || value === specifier,
+  )
 
 export const hasLoaderFlag = (execArgv: string[]) =>
   execArgv.some(execArg => LOADER_FLAGS.has(execArg))
@@ -350,12 +354,9 @@ export const setupTsRunner = (
       }
       // https://github.com/oxc-project/oxc-node#usage
       case TsRunner.OXC: {
-        if (!execArgv.includes(IMPORT_FLAG)) {
-          execArgv = [
-            IMPORT_FLAG,
-            `@${TsRunner.OXC}-node/core/register`,
-            ...execArgv,
-          ]
+        const specifier = `@${TsRunner.OXC}-node/core/register`
+        if (!hasImportFlag(execArgv, specifier)) {
+          execArgv = [IMPORT_FLAG, specifier, ...execArgv]
         }
         break
       }
@@ -363,12 +364,9 @@ export const setupTsRunner = (
       case TsRunner.SWC: {
         if (tsUseEsm) {
           if (IMPORT_FLAG_SUPPORTED) {
-            if (!hasImportFlag(execArgv)) {
-              execArgv = [
-                IMPORT_FLAG,
-                `@${TsRunner.SWC}-node/register/esm-register`,
-                ...execArgv,
-              ]
+            const specifier = `@${TsRunner.SWC}-node/register/esm-register`
+            if (!hasImportFlag(execArgv, specifier)) {
+              execArgv = [IMPORT_FLAG, specifier, ...execArgv]
             }
           } else if (!hasLoaderFlag(execArgv)) {
             execArgv = [
@@ -389,7 +387,7 @@ export const setupTsRunner = (
       // https://tsx.is/dev-api/node-cli#node-js-cli
       case TsRunner.TSX: {
         if (IMPORT_FLAG_SUPPORTED) {
-          if (!execArgv.includes(IMPORT_FLAG)) {
+          if (!hasImportFlag(execArgv, TsRunner.TSX)) {
             execArgv = [IMPORT_FLAG, TsRunner.TSX, ...execArgv]
           }
         } else if (!execArgv.includes(LOADER_FLAG)) {

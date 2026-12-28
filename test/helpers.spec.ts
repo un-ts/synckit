@@ -24,6 +24,7 @@ import {
 
 import {
   IMPORT_FLAG,
+  IMPORT_FLAG_SUPPORTED,
   LOADER_FLAG,
   NODE_VERSION,
   NO_STRIP_TYPES_FLAG,
@@ -586,6 +587,67 @@ process.stdout.write(String(fn(1, 0)))`,
       expect(execArgv).toContain(IMPORT_FLAG)
       expect(execArgv).toContain('@oxc-node/core/register')
     })
+
+    // both use `--loader` instead where `--import` is not supported
+    const swcAndTsx: Array<[TsRunner, string]> = IMPORT_FLAG_SUPPORTED
+      ? [
+          [TsRunner.SWC, '@swc-node/register/esm-register'],
+          [TsRunner.TSX, TsRunner.TSX],
+        ]
+      : []
+
+    // https://github.com/un-ts/synckit/issues/307
+    test.each<[TsRunner, string]>([
+      [TsRunner.OXC, '@oxc-node/core/register'],
+      ...swcAndTsx,
+    ])('adds the %s import next to an unrelated one', (tsRunner, specifier) => {
+      const { execArgv } = setupTsRunner(workerTsPath, {
+        tsRunner,
+        execArgv: [IMPORT_FLAG, 'some-other-register'],
+      })
+
+      expect(execArgv).toEqual([
+        IMPORT_FLAG,
+        specifier,
+        IMPORT_FLAG,
+        'some-other-register',
+      ])
+    })
+
+    test.each<[TsRunner, string]>([
+      [TsRunner.OXC, '@oxc-node/core/register'],
+      ...swcAndTsx,
+    ])('keeps the %s import the caller already gave', (tsRunner, specifier) => {
+      const execArgv = [IMPORT_FLAG, specifier]
+
+      expect(
+        setupTsRunner(workerTsPath, { tsRunner, execArgv }).execArgv,
+      ).toEqual(execArgv)
+      expect(
+        setupTsRunner(workerTsPath, {
+          tsRunner,
+          execArgv: [`${IMPORT_FLAG}=${specifier}`],
+        }).execArgv,
+      ).toEqual([`${IMPORT_FLAG}=${specifier}`])
+    })
+
+    test.each<[TsRunner, string]>([
+      [TsRunner.OXC, '@oxc-node/core/register'],
+      ...swcAndTsx,
+    ])(
+      'adds the %s import when only the parent process has it',
+      (tsRunner, specifier) => {
+        const previous = process.execArgv
+        process.execArgv = [IMPORT_FLAG, specifier]
+        try {
+          expect(
+            setupTsRunner(workerTsPath, { tsRunner, execArgv: [] }).execArgv,
+          ).toEqual([IMPORT_FLAG, specifier])
+        } finally {
+          process.execArgv = previous
+        }
+      },
+    )
 
     test('should throw error for unknown runner', () => {
       expect(() => {
