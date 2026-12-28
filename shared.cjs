@@ -295,6 +295,7 @@ module.exports = {
   compareVersion,
   createSharedBufferView,
   extractProperties,
+  flagValues,
   getEnv,
   getFlag,
   getFlagValues,

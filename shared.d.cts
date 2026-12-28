@@ -24,6 +24,16 @@ export declare const NODE_OPTIONS: string[]
 export declare const getEnv: (name: string) => string | undefined
 
 /**
+ * Every value a flag carries in `args` alone, `''` for one set without a value.
+ *
+ * @internal
+ */
+export declare const flagValues: (
+  flag: Set<string> | string,
+  args: string[],
+) => string[]
+
+/**
  * The value of a flag, `''` when it is set without one, or `undefined` when it is not set.
  *
  * `execArgv` is read in addition to the process's own argv, which is always in play — a worker's
